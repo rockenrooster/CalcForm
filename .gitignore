@@ -1,0 +1,19 @@
+# Build output
+.gradle/
+.kotlin/
+.cxx/
+build/
+*.apk
+*.aab
+
+# This PC only
+local.properties
+.idea/
+*.iml
+.codegraph/
+
+# Signing keys: never commit
+keys/
+*.jks
+*.keystore
+keystore.properties
