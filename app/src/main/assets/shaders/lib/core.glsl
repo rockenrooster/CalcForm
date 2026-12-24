@@ -13,6 +13,7 @@ uniform sampler2D uFbm;     // 512 px tileable: r, g cloud noise (mean 0.5), b r
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 vec2 sat(vec2 x) { return clamp(x, 0.0, 1.0); }
 vec3 sat(vec3 x) { return clamp(x, 0.0, 1.0); }
+vec4 sat(vec4 x) { return clamp(x, 0.0, 1.0); }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 vec3 hex(int c) { vec3 s = vec3((c >> 16) & 255, (c >> 8) & 255, c & 255) / 255.0; return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(0.04045, s)); }

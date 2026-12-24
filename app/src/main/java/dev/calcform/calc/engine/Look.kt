@@ -19,6 +19,8 @@ internal open class Spec(s: Section?) {
 /** How the number is set and how it moves, from `//@type`. */
 internal class TypeSpec(s: Section?) : Spec(s) {
     val glyphs = glyphs("geo", 0.14f)
+    /** Figures too small for their material: from another set if this one gets hard to read (small=geo), never with a hair-thin pen. */
+    val little: GlyphSpec get() { val p = maxOf(glyphs.pen, 0.145f); return glyphs.copy(set = a["small"] ?: glyphs.set, stroke = false, pen = p, thin = maxOf(glyphs.thin, p * 0.72f), ends = if ("small" in a) 0 else glyphs.ends) }
     /** Space between figures, and in front of every group of three once there are several rows, in caps. */
     val track = f("track", 0.09f)
     val gap = f("gap", 0.34f)

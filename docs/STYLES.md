@@ -10,14 +10,14 @@ shows it without a build. `candy.glsl` is the model.
 ```
 //@style name="Candy" tagline="…" base=#… accent=#… ink=#… light=0 [panel edge dim onaccent halo] font=<system family> weight=900 tracking=0.01 caps=0 italic=0 round=1
 //@type set=geo|block|didone|pen|segment|pixel pen= thin= nib= condense= taper= ends=round|flat|square stroke=0|1 track= gap= lead= slant=
-        change=roll|melt|pop|flip|drop|write|cut seconds=0.28 slam=1 tiny=#… rim=#… leave=<way>|own leaving=<s> pieces=4x5 jag=1
+        change=roll|melt|pop|flip|drop|write|cut seconds=0.28 slam=1 tiny=#… rim=#… small=<set> leave=<way>|own leaving=<s> pieces=4x5 jag=1
 //@pad shape=round|pill|cut|hex|pixel|blob|super|own radius= gap= margin= sink= wide= flat= spring= damping= label=0.40 hop=1 lit=0.5 shadow= blur= drop= [set pen ends …]
 //@post exposure bloom threshold knee radius vignette grain saturation contrast flat=1 (printed colours, no tone curve) shake bend wave=#… light width
 //@sound … //@touch …        (docs/SOUND.md)
 ```
 
 `gap margin sink blur drop shake` are dp; `radius label` shares of half the key's height / its height; `light=1` for bright styles.
-`tiny`/`rim`: paint of figures below 17 dp, which get no material. `wave light width`: the light that runs with the shock rings, over the world and the keys (`lit`: how much of it). Ways to leave: `fall pop spiral melt float blow shatter(pieces) dash
+`tiny`/`rim`: paint of figures below 17 dp, which get no material; `small=geo`: their set, if the large one is hard to read that small. `wave light width`: the light that runs with the shock rings, over the world and the keys (`lit`: how much of it). Ways to leave: `fall pop spiral melt float blow shatter(pieces) dash
 crumble(pieces) stay(=the fragment shader does it)`.
 
 ## Sections
