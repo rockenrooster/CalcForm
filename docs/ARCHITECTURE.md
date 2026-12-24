@@ -119,8 +119,43 @@ reads it back; when it does not arrive, `SceneThread` starts again with a new co
 - Text takes 6 to 9 ms a line: `Labels` draws it on a thread of its own.
 - A driver compiles for real when a program is first *used*: `Renderer` draws everything once in a style's first frames.
 
-GPU a frame at full clock (scale 0.5), at rest and in the middle of forty quick `=`: Candy 8.3 / 12.5 ms, Supernova 9.4 / 11.9, Frost 11.1 /
-13.8, Comic 9.3 / 14.7; no frame lost while `=` is held.
+## Every style in numbers
+
+GPU milliseconds a frame on the Moto at full clock and scale 0.5 (`scripts/speed.py`), and the lowest contrast of any figure and any sign at
+rest, while typing, 0.1, 0.3 and 0.6 seconds into `=` and with a number of 300 digits (`scripts/contrast.py`, emulator; wanted: 7 and 4.5).
+
+| Style | at rest | forty quick `=` | figures | signs |
+|---|---|---|---|---|
+| Candy | 8.3 | 12.5 | 10.8 | 5.1 |
+| Supernova | 9.4 | 11.9 | 8.0 | 5.3 |
+| Frost | 11.1 | 13.8 | 8.1 | 5.5 |
+| Comic | 8.5 | 14.7 | 7.9 | 10.6 |
+| Magma | 8.7 | 14.7 | 7.9 | 7.8 |
+| Neon | 8.6 | 11.6 | 7.5 | 7.4 |
+| Bricks | 7.5 | 11.0 | 11.9 | 5.2 |
+| Deep Sea | 8.0 | 11.8 | 7.6 | 8.9 |
+| Slime | 8.4 | 12.8 | 14.0 | 6.3 |
+| Chrome | 7.7 | 11.1 | 7.1 | 7.2 |
+| Gold | 7.5 | 11.7 | 7.7 | 4.6 |
+| Arcade | 7.3 | 10.9 | 8.8 | 4.8 |
+| Party | 8.2 | 12.2 | 7.5 | 9.7 |
+| Storm | 8.2 | 13.2 | 8.7 | 6.8 |
+| Paper | 9.2 | 12.6 | 8.2 | 4.9 |
+| Holo | 8.2 | 11.8 | 7.8 | 10.0 |
+| Cockpit | 9.1 | 11.9 | 7.1 | 7.4 |
+| Chalk | 7.7 | 12.3 | 8.7 | 6.6 |
+| Steam | 7.7 | 12.6 | 8.5 | 6.0 |
+| Fireworks | 7.7 | 11.3 | 10.5 | 10.8 |
+| Stained Glass | 8.3 | 12.0 | 11.9 | 10.7 |
+| Disco | 9.6 | 13.1 | 8.7 | 6.0 |
+| Plasma | 7.8 | 13.4 | 9.1 | 7.3 |
+| Beach | 8.6 | 12.7 | 8.0 | 7.4 |
+
+`scripts/soak.py`, a minute a style on the Moto with real touches: typing and `=` as fast as the phone takes them at 57 to 59.9 fps with at
+most 2 late frames in ten seconds; AC in the middle of a sum with millions of digits, turning, leaving and coming back work in all of them.
+Ten minutes of Magma without a rest: 59.4 to 59.9 fps from the first minute to the last, the battery went from 30.0 to 31.3 °C. Flashes: at
+most 2 a second in light and in red in every style (`scripts/flashes.py`; the limit is 3). A style opens in 0.7 to 1.7 s the first time; from
+then on most take a quarter of a second, none more than 0.9.
 
 Measured on the Moto (staging, Candy, scale 0.75): 59.4 to 59.9 fps typing eight keys a second, repeating and scrolling 200, 10,000
 and 1,000,000 digits; about 10 ms of GPU a frame at full speed; a key is drawn pressed 13 to 30 ms after the finger lands and seen after

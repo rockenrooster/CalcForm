@@ -173,7 +173,8 @@ internal class SceneScale(private val load: (String) -> Float, private val save:
         if (name == key && max == most) return
         key = name; most = max
         val known = load(name)
-        value = if (known > 0f) known.coerceIn(LEAST, max) else min(max, FIRST)
+        // A little below what it ended with: a phone that has been resting has its clocks down, and the first keys would stutter.
+        value = if (known > 0f) (known * 0.85f).coerceIn(LEAST, max) else min(max, FIRST)
         hold = 0.8f; good = 0f; strain = 0f; lateShare = 0f; patience = 6f; sinceUp = 99f
     }
 
