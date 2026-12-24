@@ -96,7 +96,9 @@ internal class Loader(private val context: Context, share: EGLContext, private v
         val name = if (key.plain) "plain" else key.style.name.lowercase()
         val own = Sections.split(sources.text(key.style.file))
         // While a style loads, its colours, sizes and figures are there already: only the paint is plain.
-        val parts = if (key.plain) Sections.split(sources.text("shaders/engine/plain.glsl")) else own
+        val parts = if (key.plain) Sections.split(sources.text("shaders/engine/plain.glsl"))
+            else if (own.any { it.kind == "sprites" && it.args["when"] == "party" }) own
+            else own + Sections.split(sources.text("shaders/engine/party.glsl")).filter { it.kind != "" }
         fun first(kind: String, of: List<Section> = parts) = of.firstOrNull { it.kind == kind }
         val type = TypeSpec(first("type", own)); val pad = PadSpec(first("pad", own)); val post = PostSpec(first("post"))
 

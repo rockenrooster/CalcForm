@@ -42,6 +42,7 @@ def fullscreen(top='#version 300 es\n', first=''): return top + 'void main() { '
 
 def jobs_for(path, own, name, qualities, plain=False):
     parts = sections(read(path))
+    if not plain and not any(s['kind'] == 'sprites' and s['args'].get('when') == 'party' for s in parts): parts += [s for s in sections(read('engine/party.glsl')) if s['kind']]
     first = lambda kind, of=None: next((s for s in (of or parts) if s['kind'] == kind), None)
     args = lambda kind: (next((s for s in own if s['kind'] == kind), None) or dict(args={}))['args']
     type_, pad = args('type'), args('pad')
@@ -106,7 +107,7 @@ def engine_jobs():
     toned = set(re.search(r'TONED = setOf\(([^)]*)\)', open(os.path.join(os.path.dirname(KT), 'Programs.kt'), encoding='utf-8').read()).group(1).replace('"', '').replace(' ', '').split(','))
     for p in sorted(glob.glob(os.path.join(ROOT, 'engine', '*.glsl'))):
         name = os.path.splitext(os.path.basename(p))[0]
-        if name in ('keys', 'digits', 'shadow', 'plain'): continue       # parts of every style
+        if name in ('keys', 'digits', 'shadow', 'plain', 'party'): continue       # parts of every style
         parts = sections(read('engine/' + os.path.basename(p)))
         get = lambda k: next((s['raw'] for s in parts if s['kind'] == k), None); top = get('') or ''
         fin = FINAL if name in toned else ''
