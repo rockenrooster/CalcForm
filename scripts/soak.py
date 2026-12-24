@@ -32,7 +32,7 @@ else:
         typed = during(tap('D1', 'D2', 'D3', 'D4', 'MUL', 'D5', 'D6', 'EQUALS', 'BACK', 'CLEAR'), 11)
         app.do('keys C7*3='); time.sleep(0.5); fast = during(tap('EQUALS', 'EQUALS', 'EQUALS', 'EQUALS'), 11); app.do('stats off')
         # AC in the middle of a sum of seconds.
-        app.do('number 6000000'); time.sleep(1.2); app.do('keys s'); time.sleep(0.35); busy = app.say() or ''; app.sh(tap('CLEAR')); time.sleep(0.35); after = app.say() or ''; check('busy' in busy, 'the long sum was over already (%s)' % busy); check(after == '0 (1), idle', 'after AC: ' + after)
+        app.do('number 25000000'); time.sleep(1.8); app.do('keys s'); time.sleep(0.35); busy = app.say() or ''; app.sh(tap('CLEAR')); time.sleep(0.35); after = app.say() or ''; check('busy' in busy, 'the long sum was over already (%s)' % busy); check(after == '0 (1), idle', 'after AC: ' + after)
         # Turned, and turned back.
         app.do('keys 42*2='); time.sleep(0.4); app.do('turn land'); time.sleep(2.5); wide = app.where(); check(wide['EQUALS'][2] > keys['EQUALS'][2] * 1.2, 'did not turn')
         app.sh('input tap ' + at(wide['EQUALS'])); time.sleep(0.6); check((app.say() or '').startswith('168'), '= on its side: %s' % app.say()); side = app.shot(); app.do('turn port'); time.sleep(2.5); app.sh(tap('EQUALS')); time.sleep(0.6); check((app.say() or '').startswith('336'), '= upright again: %s' % app.say())

@@ -40,6 +40,15 @@ class WorkerTest {
         assertEquals("864192", a.sheet.shown.text())
     }
 
+    /** Whoever hammers on = with a long number is not to watch it grow for ever afterwards; and what is typed after AC counts, all of it. */
+    @Test fun aLongNumberLetsNothingPileUp() {
+        val w = Worker(null) { Thread.sleep(40); answers.add(it) }.start().also { open.add(it) }; next()
+        w.type("7s"); repeat(15) { w.type("=") }; w.type("*7="); assertTrue(answers.isEmpty())
+        val taken = (1..20).count { w.press(Key.EQUALS) }; assertTrue("$taken were taken", taken in 3..4)
+        assertTrue(w.press(Key.CLEAR)); for (k in listOf(Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.D6)) assertTrue("$k was refused", w.press(k))
+        var a = next(); while (a.sheet.shown.text() != "123456") a = next(2)
+    }
+
     @Test fun celebratesEachSizeOnce() {
         val w = worker(); next()
         assertEquals(0, w.type("1000*999=").reached); assertEquals(1, w.type("C1000*1000=").reached); assertEquals(2, w.type("=").reached)
@@ -53,7 +62,6 @@ class WorkerTest {
         // Squares until one is so long that the next takes seconds, however fast the machine is.
         w.type("7s"); var n = 0; while (w.took < 700f && n++ < 26) w.type("=")
         val t0 = System.nanoTime(); w.press(Key.EQUALS); while (w.since == 0L && System.nanoTime() - t0 < 5e9) Thread.sleep(1)
-        while (System.nanoTime() - w.since < Worker.LONG + 10_000_000L) Thread.sleep(1)
         assertTrue(w.press(Key.D1)); assertTrue(w.press(Key.D2)); assertTrue(w.press(Key.D3)); assertFalse(w.press(Key.D4)); assertEquals(4, w.pending)
         Thread.sleep(30)
         val t1 = System.nanoTime(); assertTrue(w.press(Key.CLEAR))

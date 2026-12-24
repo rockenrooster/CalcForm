@@ -39,6 +39,8 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
     private var given: Num? = null
     private var refresh = false
     private var unsaved = false
+    /** The number is so long that a sum with it can be felt. */
+    private var heavy = false
     private var hurry = false
     private var quit = false
 
@@ -57,12 +59,13 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
     fun start() = apply { thread.start() }
 
     /**
-     * False: a long sum is running and enough presses are waiting behind it, this one is not taken. AC always is, and ends that sum.
-     * Keys that wait only because the phone is busy with something else are all taken: a lost digit would be a wrong answer.
+     * False: the sums take their time and enough presses are waiting already, this one is not taken (or the number would go on
+     * growing long after the finger has left). AC always is, and ends the running sum. Keys that wait only because the phone is busy
+     * with something else are all taken: a lost digit would be a wrong answer.
      */
     fun press(k: Key): Boolean = synchronized(lock) {
-        if (k == Key.CLEAR) { waiting.clear(); if (since != 0L) Work.stop = true }
-        else if (waiting.size >= MOST && since != 0L && System.nanoTime() - since > LONG) return false
+        if (k == Key.CLEAR) { waiting.clear(); heavy = false; if (since != 0L) Work.stop = true }
+        else if (waiting.size >= MOST && (heavy || since != 0L && System.nanoTime() - since > LONG)) return false
         waiting.addLast(k)
         lock.notifyAll()
         true
@@ -113,6 +116,7 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
 
     private fun answer(s: Sheet) {
         val now = s.shown
+        synchronized(lock) { heavy = now.count > HEAVY && Key.CLEAR !in waiting }
         if (s.key == Key.CLEAR) best = 0
         val size = Names.size(now)
         // Only results are celebrated: typing a one and six noughts is no feat, but it counts as seen.
@@ -146,8 +150,10 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
     companion object {
         /** Presses that may wait behind a long sum. */
         const val MOST = 3
-        /** What has been running for so long is a long sum. */
-        const val LONG = 250_000_000L
+        /** Digits: with less, no sum takes a hundredth of a second. */
+        const val HEAVY = 20_000L
+        /** What has been running for so long is a long sum, whatever the number on the screen (the other one may be the long one). */
+        const val LONG = 1_000_000_000L
         /** So long after the last key the number is saved. */
         private const val IDLE = 600_000_000L
     }

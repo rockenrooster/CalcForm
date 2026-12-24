@@ -17,9 +17,9 @@ update/    the in-app updater            dev/      remote control for debug and 
 
 `MainActivity.dispatchTouchEvent` hands every touch to `Fingers` before anything else in the window sees it. A key acts when the
 finger lands: `SceneEvent.Down` to the render thread, the key to `Desk.worker`. The worker calculates on its own thread, and its `Answer`
-goes straight back to the render thread. Nothing waits for anything else. Behind a sum that has been running for a quarter of a second
-three presses may wait, more are refused with a shake of the head; AC ends it. Before that every key is taken, however many wait: the
-phone may just be busy, and a digit lost without a word is a wrong answer.
+goes straight back to the render thread. Nothing waits for anything else. With a number of more than 20,000
+digits, or behind a sum that has been running for a second, three presses may wait and more are refused with a shake of the head; AC
+ends it. Otherwise every key is taken, however many wait: the phone may just be busy, and a lost digit is a wrong answer.
 
 `Worker` keeps the number in `files/number` (binary, `Calculator.save`) when nobody has pressed a key for 0.6 s and when the app
 goes to the background; any key interrupts the writing. `Work.room` refuses a sum before it takes the memory other threads need.
