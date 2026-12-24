@@ -53,6 +53,8 @@ internal class Board {
     val scrolled: Boolean get() = scroll > 0.5
     val digits: Long get() = shown.count
     val moving: Boolean get() = leaving > 0
+    /** When the [i]-th figure from the left came (tests). */
+    fun came(i: Int): Float = now[i * FLOATS + 11]
 
     /** Another style, another screen, another place: everything stands where it belongs at once. */
     fun set(m: Metrics, b: Box, h: Int, density: Float, leaveFor: Float) {
@@ -102,7 +104,7 @@ internal class Board {
             for (i in 0 until leaving) {
                 val o = i * FLOATS
                 val quiet = gone[o + 14] < 0.5f
-                if (t - gone[o + 12] < (if (quiet) 0.16f else leaveSeconds)) { if (k != i) System.arraycopy(gone, o, gone, k * FLOATS, FLOATS); k++ }
+                if (t - gone[o + 12] < (if (gone[o + 14] < 0f) 0.24f else if (quiet) 0.16f else leaveSeconds)) { if (k != i) System.arraycopy(gone, o, gone, k * FLOATS, FLOATS); k++ }
             }
             if (k != leaving) { leaving = k; dirty = true }
         }
@@ -143,14 +145,18 @@ internal class Board {
         if (before != null && (did == Did.TYPED || did == Did.ERASED)) {
             // Typing moves every figure one place on; a new entry has nothing to do with what was there.
             shiftBy = if (s.point || before.point) 0 else s.whole - before.whole
-            match = same(before, s, shiftBy)
+            // After + or = a new number begins, and has to be seen coming even if it looks like what stands there: 2 + 2. What has been
+            // typed on is a figure longer, or has got its point.
+            val goesOn = did == Did.ERASED || s.count == before.count + 1 || (s.point && !before.point)
+            match = goesOn && same(before, s, shiftBy)
             if (!match) shiftBy = 0
         }
         val n = min(s.count, MOST.toLong()).toInt()
         spread = min(0.13f, n * 0.022f) / max(1, n)
         if (f.oneLine) line(s, m, f, b) else grid(s, m, f, b)
-        // Whatever has not been found again leaves quietly.
-        if (!still) for (i in 0 until olds) if (oldId[i] != TAKEN) leave(old, i, t, 0, 0)
+        // Whatever has not been found again leaves quietly; where a new number begins, the one before goes up to the sum it belongs to.
+        val up = did == Did.TYPED && !match && before != null && !(before.value.isZero && before.count == 1L)
+        if (!still) for (i in 0 until olds) if (oldId[i] != TAKEN) leave(old, i, t, 0, if (up) UP else 0)
         dirty = true
     }
 
@@ -241,7 +247,7 @@ internal class Board {
         a[o + 12] = 0f; a[o + 13] = 0f; a[o + 14] = 0f
     }
 
-    /** [many] 0: quietly, by itself. */
+    /** [many] 0: quietly, by itself; [UP]: quietly, upwards. */
     private fun leave(from: FloatArray, i: Int, t: Float, turn: Int, many: Int) {
         val q = i * FLOATS
         // One that has not appeared yet need not leave.
@@ -310,6 +316,8 @@ internal class Board {
         /** Figures drawn at most, there and leaving. */
         const val MOST = 4096
         const val LEAVING = 2048
+        /** For [leave]: the figures make room for a new number. The shader knows it by this. */
+        const val UP = -1
         const val FLOATS = 16
         private const val LIVE_AT = LEAVING * FLOATS * 4
         private const val DIGIT = 0; private const val COMMA = 1; private const val POINT = 2; private const val MINUS = 3; private const val DOTS = 4

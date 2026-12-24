@@ -4,7 +4,7 @@
 layout(location = 0) in vec4 aTo;     // centre px (as if not scrolled), height px, when it was last struck by a result
 layout(location = 1) in vec4 aFrom;   // the same before it set out, and when it did
 layout(location = 2) in vec4 aGlyph;  // figure, the one before, when it changed, when it came
-layout(location = 3) in vec4 aGone;   // when it left (0 = it stays), its turn, how many leave (0 = quietly, one by one), random
+layout(location = 3) in vec4 aGone;   // when it left (0 = it stays), its turn, how many leave (0 = quietly, one by one; -1 = quietly, upwards), random
 uniform vec4 uGrid;                   // atlas columns, rows, cell size in caps
 uniform float uWidths[15];            // outer width of every figure in caps
 uniform vec4 uType;                   // x slant, y margin around a figure in the atlas in caps, z seconds a change takes, w how hard results slam in
@@ -33,7 +33,9 @@ void main() {
     }
     vec2 p = q * m;                                       // caps, from the centre
     if (gone >= 0.0) {
-        if (aGone.z < 0.5) { float x = sat(gone / 0.14); grow *= 1.0 - 0.8 * x * x; fade *= 1.0 - x; at.y -= 0.25 * cap * x; }
+        // A new number begins: the one before goes up to where the sum is written.
+        if (aGone.z < -0.5) { float x = sat(gone / 0.22); grow *= 1.0 - 0.50 * x; fade *= 1.0 - x * x; at.y += 1.05 * cap * x * (2.0 - x); }
+        else if (aGone.z < 0.5) { float x = sat(gone / 0.14); grow *= 1.0 - 0.8 * x * x; fade *= 1.0 - x; at.y -= 0.25 * cap * x; }
         else {
             Leave l; l.at = at + piece * cap * grow; l.turn = 0.0; l.grow = grow; l.fade = fade; l.t = gone; l.i = aGone.y; l.n = aGone.z; l.seed = aGone.w; l.cap = cap; l.piece = piece * cap; l.chip = chip;
             leave(l); at = l.at - piece * cap * l.grow; grow = l.grow; fade = l.fade; turn = l.turn;

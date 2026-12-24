@@ -30,7 +30,7 @@ import java.util.Random
  * Remote control for development (debug and staging builds; only the shell may send it):
  *   adb shell am broadcast -n dev.calcform.calc.debug/dev.calcform.calc.dev.DevReceiver --es do "style CANDY; keys 12*3=="
  * Commands, one after the other: style <name>, keys <0-9 . + - * / = C(lear) <(back) n(egative) % s(quare)>, speed <ms between keys>,
- * number <how many digits>, fx equals|clear|party <s> (presses = or AC and stops the clock so long after), fx off, labels on|off (only
+ * number <how many digits>, fx equals|clear|party|typed <s> (presses = , AC or 2 and stops the clock so long after), fx off, labels on|off (only
  * figures and signs, white on black), stats on [flashes] [trace] [time|passes]|off (flashes: counts them; trace: and writes them down frame by frame, scripts/flashes.py; passes: GPU time of each, but that slows
  * everything down), scale <0..1, 0 = adaptive>, quality <name>, calm on|off, awake on|off (keep the screen on), reload, mute on|off (kept), hush on|off
  * (while mute: the mixer runs all the same, and puts out silence), sound (logs how it is doing),
@@ -63,9 +63,9 @@ class DevReceiver : BroadcastReceiver() {
             "number" -> { val n = (a.getOrNull(1)?.toLongOrNull() ?: 1000L).coerceIn(1L, 200_000_000L); Desk.worker.put(Num.of(long(n))) }
             "fx" -> {
                 Dev.frozen = false; Dev.stopAfter = Float.NaN
-                val what = when (a.getOrNull(1)) { "equals" -> Dev.STOP_EQUALS; "clear" -> Dev.STOP_CLEAR; "party" -> Dev.STOP_PARTY; else -> return }
+                val what = when (a.getOrNull(1)) { "equals" -> Dev.STOP_EQUALS; "clear" -> Dev.STOP_CLEAR; "party" -> Dev.STOP_PARTY; "typed" -> Dev.STOP_TYPED; else -> return }
                 Dev.stopOn = what; Dev.stopAfter = f(2)
-                s?.fingers?.tap(if (what == Dev.STOP_CLEAR) Key.CLEAR else Key.EQUALS)
+                s?.fingers?.tap(if (what == Dev.STOP_CLEAR) Key.CLEAR else if (what == Dev.STOP_TYPED) Key.D2 else Key.EQUALS)
             }
             "bench" -> Dev.bench = f(1).toInt()
             "skip" -> Dev.skip = a.getOrNull(1) ?: ""

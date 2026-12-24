@@ -145,7 +145,7 @@ internal class Frame(val state: SceneState) {
         if (after.isNaN()) { armedAt = Double.NaN; return }
         // Only what begins after the order was given counts.
         if (armedAt.isNaN()) armedAt = time - dt
-        val at = when (Dev.stopOn) { Dev.STOP_EQUALS -> boomAt; Dev.STOP_CLEAR -> clearAt; else -> partyAt }
+        val at = when (Dev.stopOn) { Dev.STOP_EQUALS -> boomAt; Dev.STOP_CLEAR -> clearAt; Dev.STOP_TYPED -> tapAt; else -> partyAt }
         if (at < armedAt || time < at + after) return
         time = at + after; dt = 0f
         Dev.frozen = true; Dev.stopAfter = Float.NaN

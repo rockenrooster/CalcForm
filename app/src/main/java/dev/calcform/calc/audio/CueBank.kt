@@ -60,7 +60,10 @@ internal class CueBank(private val sr: Float, private val dir: File?) {
     fun pick(cue: Cue, variant: Int): CueSample? {
         val n = CueLevels.variants(cue)
         val i = index(cue, if (variant < 0) (turn.getAndIncrement() and 0xFFFF) % n else variant.coerceIn(0, n - 1))
-        return current?.cues?.get(i) ?: previous?.cues?.get(i) ?: current?.cues?.get(index(cue, 0))
+        current?.cues?.get(i)?.let { return it }; previous?.cues?.get(i)?.let { return it }
+        // Not rendered yet: the nearest below it rather than the first, or = would fall back to the bottom of its climb.
+        for (k in i - 1 downTo index(cue, 0)) current?.cues?.get(k)?.let { return it }
+        return null
     }
 
     private fun file(set: CueSet) = dir?.let { File(it, "${set.style.name.lowercase()}-${sr.toInt()}-$VERSION-${Integer.toHexString(set.recipe.hashCode())}.pcm") }
@@ -101,7 +104,7 @@ internal class CueBank(private val sr: Float, private val dir: File?) {
         const val TAG = "CalcForm.Sound"
         const val MAGIC = 0x43464B31
         /** Raise when any instrument sounds different, so stored sets are made anew (a changed recipe does that by itself). */
-        const val VERSION = 2
+        const val VERSION = 3
         const val KEEP = 5
         val FIRST = IntArray(Cue.entries.size).also { var n = 0; for (c in Cue.entries) { it[c.ordinal] = n; n += CueLevels.variants(c) } }
         val COUNT = Cue.entries.sumOf { CueLevels.variants(it) }

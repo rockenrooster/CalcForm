@@ -35,4 +35,5 @@ internal object Dev {
     const val STOP_EQUALS = 1
     const val STOP_CLEAR = 2
     const val STOP_PARTY = 3
+    const val STOP_TYPED = 4
 }

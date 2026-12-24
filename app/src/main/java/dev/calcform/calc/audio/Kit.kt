@@ -2,9 +2,12 @@ package dev.calcform.calc.audio
 
 import dev.calcform.calc.core.Cue
 import dev.calcform.calc.engine.Section
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sin
 
 /**
  * One instrument in a recipe and how it is played: `marimba n=0,2,4 every=.06 v=.8 w=.5`. Notes are steps of the style's
@@ -97,12 +100,13 @@ internal class KitVoice(private val kit: KitSpec, private val sr: Float) {
 
     fun render(cue: Cue, variant: Int, rng: Rng): CueSample {
         val big = cue == Cue.EQUALS || cue == Cue.CLEAR || cue == Cue.CELEBRATE || cue == Cue.STYLE
-        val seconds = when (cue) { Cue.DIGIT, Cue.TOGGLE, Cue.BACK, Cue.NO, Cue.FUNCTION -> 0.9f; Cue.OPERATOR, Cue.OPEN, Cue.CLOSE -> 1.1f; Cue.EQUALS -> 2.1f + 0.08f * variant; Cue.CLEAR -> 2.0f; Cue.STYLE -> 1.8f; Cue.CELEBRATE -> 3.2f }
+        val seconds = when (cue) { Cue.DIGIT, Cue.TOGGLE, Cue.BACK, Cue.NO, Cue.FUNCTION -> 0.9f; Cue.OPERATOR, Cue.OPEN, Cue.CLOSE -> 1.1f; Cue.EQUALS -> 2.1f + 0.08f * min(variant, CueLevels.LEVELS - 1); Cue.CLEAR -> 2.0f; Cue.STYLE -> 1.8f; Cue.CELEBRATE -> 3.2f }
         // Which note of the scale the whole follows, and how far the combo has come.
         val up = when (cue) { Cue.DIGIT -> variant; Cue.OPERATOR -> variant; Cue.FUNCTION -> 4 + variant; Cue.EQUALS -> variant; Cue.CELEBRATE -> variant * 2; else -> 0 }
         val level = if (cue == Cue.EQUALS) variant else if (cue == Cue.CLEAR) variant * 3 else 9
         val bus = Bus(sr, seconds)
-        for (l in kit.of(cue).layers) if (level >= l.from) bus.play(l, up, rng)
+        val voices = if (cue == Cue.EQUALS) CueLevels.voices(variant) else listOf(up to 1f)
+        for (l in kit.of(cue).layers) if (level >= l.from) { if (l.follow) for ((step, loud) in voices) bus.play(l, step, loud, rng) else bus.play(l, 0, 1f, rng) }
         if (kit.high > 0f) bus.highpass(kit.high)
         if (kit.low > 0f) bus.lowpass(kit.low)
         if (kit.drive > 0f) bus.saturate(1f + kit.drive)
@@ -110,7 +114,7 @@ internal class KitVoice(private val kit: KitSpec, private val sr: Float) {
         room(if (big) kit.hall else kit.room)
         bus.reverb(rv, if (big) kit.wetBig else kit.wet)
         bus.fadeOut(seconds * 0.7f, seconds)
-        return bus.toSample(CueLevels.peak(cue), CueLevels.loud(cue) * (if (cue == Cue.EQUALS) 0.82f + 0.026f * variant else 1f))
+        return bus.toSample(CueLevels.peak(cue), CueLevels.loud(cue) * (if (cue == Cue.EQUALS) 0.82f + 0.026f * min(variant, CueLevels.LEVELS - 1) else 1f))
     }
 
     private fun room(name: String) = when (name) {
@@ -119,14 +123,15 @@ internal class KitVoice(private val kit: KitSpec, private val sr: Float) {
         "space" -> rv.set(2.6f, 4.4f, 5200f, 0.05f, 0.77f); "water" -> rv.set(1.8f, 2.6f, 2200f, 0.02f, 0.76f); "street" -> rv.set(1.5f, 1.8f, 5000f, 0.03f, 0.7f); else -> rv.set(1.7f, 2.2f, 5200f, 0.022f, 0.74f)
     }
 
-    private fun Bus.play(l: Layer, up: Int, rng: Rng) {
+    /** [up]: so many steps above the recipe's notes. */
+    private fun Bus.play(l: Layer, up: Int, loud: Float, rng: Rng) {
         val total = l.notes.size * l.times
         var k = 0
         for (r in 0 until l.times) for (n in l.notes) {
             val u = if (total > 1) k / (total - 1f) else 0f
             val t = max(0f, l.at + l.every * k + (if (l.jitter > 0f) l.jitter * rng.bi() else 0f))
-            val m = kit.step(n + r * l.rise + if (l.follow) up else 0) + 12 * l.octave
-            val v = l.vel * (1f + (l.fade - 1f) * u) * (if (l.jitter > 0f) rng.range(0.7f, 1f) else 1f)
+            val m = kit.step(n + r * l.rise + up) + 12 * l.octave
+            val v = loud * l.vel * (1f + (l.fade - 1f) * u) * (if (l.jitter > 0f) rng.range(0.7f, 1f) else 1f)
             val pan = (l.pan + if (total > 1) l.width * (if (l.jitter > 0f) rng.bi() else u * 2f - 1f) else 0f).coerceIn(-1f, 1f)
             sound(l, t, midiHz(m.toFloat()), v, pan, rng, up)
             k++
@@ -162,15 +167,39 @@ internal class KitVoice(private val kit: KitSpec, private val sr: Float) {
     }
 }
 
+/** How far up = has climbed: every press goes at least one step higher than the last, however unevenly the number grows. */
+internal class Climb {
+    private var at = 0
+    /** [combo]: which = in a row this is, from 1. [leap]: steps on top because the number has made a leap. */
+    fun next(combo: Int, leap: Int): Int { at = if (combo <= 1) leap else max(at + 1, combo - 1 + leap); return at }
+}
+
 /** Per-cue loudness, how many versions there are, and how they repeat. */
 internal object CueLevels {
+    /** Levels of = with more in each: the recipe's layers join in one by one (from=0..7). */
     const val LEVELS = 8
+    /** After those it climbs for ever: this many more, over and over, one for each note of the scale. */
+    const val ROUND = 5
+
+    /** The version of = for the [n]-th step of the climb, 0 = the first. */
+    fun climb(n: Int): Int = if (n < LEVELS) max(0, n) else LEVELS + (n - LEVELS) % ROUND
+
+    /**
+     * On which steps of the scale a version of = sounds, and how loud on each. In the endless part there are two voices an octave
+     * apart: while the upper one fades away the lower one comes in, so that the next round can begin where this one ends
+     * and nobody hears a seam (R. Shepard's scale). Every press is a step up, and yet it never gets too high.
+     */
+    fun voices(variant: Int): List<Pair<Int, Float>> {
+        if (variant < LEVELS) return listOf(variant to 1f)
+        val x = (variant - LEVELS + 0.5f) / ROUND * (PI.toFloat() / 2f)
+        return listOf(variant to cos(x), variant - ROUND to sin(x))
+    }
 
     /** Highest peak. */
     fun peak(c: Cue): Float = when (c) { Cue.DIGIT, Cue.FUNCTION, Cue.BACK, Cue.TOGGLE, Cue.OPEN, Cue.CLOSE -> 0.50f; Cue.OPERATOR -> 0.58f; Cue.NO -> 0.42f; Cue.STYLE -> 0.62f; Cue.CLEAR -> 0.78f; Cue.EQUALS -> 0.88f; Cue.CELEBRATE -> 0.88f }
     /** How loud the loudest 50 ms are as a phone's small speaker plays them (rms above 400 Hz): what makes kits equally loud. */
     fun loud(c: Cue): Float = when (c) { Cue.DIGIT -> 0.070f; Cue.FUNCTION, Cue.BACK, Cue.TOGGLE -> 0.060f; Cue.OPEN, Cue.CLOSE -> 0.055f; Cue.NO -> 0.048f; Cue.OPERATOR -> 0.085f; Cue.STYLE -> 0.10f; Cue.CLEAR -> 0.15f; Cue.EQUALS -> 0.175f; Cue.CELEBRATE -> 0.19f }
-    fun variants(c: Cue): Int = when (c) { Cue.DIGIT -> 10; Cue.OPERATOR -> 4; Cue.FUNCTION, Cue.CELEBRATE -> 3; Cue.BACK, Cue.CLEAR -> 2; Cue.EQUALS -> LEVELS; else -> 1 }
+    fun variants(c: Cue): Int = when (c) { Cue.DIGIT -> 10; Cue.OPERATOR -> 4; Cue.FUNCTION, Cue.CELEBRATE -> 3; Cue.BACK, Cue.CLEAR -> 2; Cue.EQUALS -> LEVELS + ROUND; else -> 1 }
     /** Random change of speed and level, so that no two presses are the same. */
     fun rateJitter(c: Cue): Float = when (c) { Cue.BACK -> 0.03f; Cue.OPERATOR, Cue.FUNCTION -> 0.004f; else -> 0f }
     fun levelJitter(c: Cue): Float = when (c) { Cue.DIGIT, Cue.OPERATOR, Cue.FUNCTION, Cue.BACK -> 0.10f; else -> 0f }
@@ -180,7 +209,7 @@ internal object CueLevels {
     /** What is needed first is rendered first. */
     val order: List<Pair<Cue, Int>> = buildList {
         for (v in 1..9) add(Cue.DIGIT to v); add(Cue.DIGIT to 0); for (v in 0..3) add(Cue.OPERATOR to v); add(Cue.EQUALS to 0); add(Cue.CLEAR to 0); add(Cue.EQUALS to 1); add(Cue.STYLE to 0)
-        for (v in 0..1) add(Cue.BACK to v); for (v in 0..2) add(Cue.FUNCTION to v); add(Cue.NO to 0); add(Cue.CLEAR to 1); for (v in 2 until LEVELS) add(Cue.EQUALS to v)
+        for (v in 0..1) add(Cue.BACK to v); for (v in 0..2) add(Cue.FUNCTION to v); add(Cue.NO to 0); add(Cue.CLEAR to 1); for (v in 2 until LEVELS + ROUND) add(Cue.EQUALS to v)
         for (c in listOf(Cue.OPEN, Cue.CLOSE, Cue.TOGGLE)) add(c to 0); for (v in 0..2) add(Cue.CELEBRATE to v)
     }
 }

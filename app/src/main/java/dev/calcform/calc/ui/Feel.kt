@@ -1,7 +1,8 @@
 package dev.calcform.calc.ui
 
-import dev.calcform.calc.audio.Feedback
+import dev.calcform.calc.audio.Climb
 import dev.calcform.calc.audio.CueLevels
+import dev.calcform.calc.audio.Feedback
 import dev.calcform.calc.core.Cue
 import dev.calcform.calc.core.Desk
 import dev.calcform.calc.core.SceneState
@@ -35,15 +36,18 @@ class Feel(private val scene: SceneState) {
         }
     }
 
+    /** The calculating thread's. */
+    private val climb = Climb()
+
     /** On the calculating thread, the moment a key has been worked out. */
     fun answered(a: Answer) {
         val k = a.sheet.key ?: return
         when (a.sheet.did) {
             Did.SOLVED -> {
-                // Rises with every =, and starts higher when the number has made a leap.
+                // Rises with every = , without end, and goes further when the number has made a leap.
                 val leap = min(2.0, ln(1.0 + abs(a.grew)) / ln(8.0)).toInt()
-                val level = (a.sheet.combo - 1 + leap).coerceIn(0, CueLevels.LEVELS - 1)
-                Feedback.cue(Cue.EQUALS, level, 0.82f + 0.18f * level / (CueLevels.LEVELS - 1), 0f)
+                val n = climb.next(a.sheet.combo, leap)
+                Feedback.cue(Cue.EQUALS, CueLevels.climb(n), 0.82f + 0.18f * min(1f, n / (CueLevels.LEVELS - 1f)), 0f)
                 if (a.reached > 0) Feedback.cue(Cue.CELEBRATE, a.reached % 3)
             }
             Did.CLEARED -> Feedback.cue(Cue.CLEAR, if (abs(a.grew) > 5) 1 else 0, 1f, panOf(k) * 0.5f)

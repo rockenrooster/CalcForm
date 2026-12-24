@@ -66,6 +66,20 @@ class AudioTest {
         assertEquals("", wrong.sorted().joinToString("; "))
     }
 
+    /** Every = is heard a step above the one before, for ever: each voice goes on a step higher and about as loud, or was hardly there; none comes in out of nothing. */
+    @Test fun equalsClimbsForEver() {
+        for (n in 0..300) {
+            val a = CueLevels.voices(CueLevels.climb(n)).toMap(); val b = CueLevels.voices(CueLevels.climb(n + 1)).toMap()
+            for ((step, loud) in a) assertTrue("press $n, step $step", loud < 0.17f || abs((b[step + 1] ?: 0f) - loud) < 0.32f)
+            for ((step, loud) in b) assertTrue("press ${n + 1}, step $step", loud < 0.17f || abs((a[step - 1] ?: 0f) - loud) < 0.32f)
+            assertTrue(CueLevels.climb(n) in 0 until CueLevels.variants(Cue.EQUALS))
+        }
+        // However unevenly the number grows, no press may sound like the last.
+        val c = Climb(); var last = -1; val leaps = intArrayOf(2, 0, 1, 0, 0, 2, 1, 0, 0, 0)
+        for (combo in 1..200) { val now = c.next(combo, leaps[combo % 10]); assertTrue("press $combo", now > last); last = now }
+        assertEquals("a new sum starts from the bottom", 0, c.next(1, 0))
+    }
+
     @Test fun recipesAreRead() {
         val r = Recipe.of("boing o=-1 v=.5 | pop x=8 every=.05 rise=1 | marimba n=0,2,4 w=.6")
         assertEquals(listOf("boing", "pop", "marimba"), r.layers.map { it.name }); assertEquals(-1, r.layers[0].octave); assertEquals(8, r.layers[1].times); assertArrayEquals(intArrayOf(0, 2, 4), r.layers[2].notes)

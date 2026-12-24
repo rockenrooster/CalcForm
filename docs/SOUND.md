@@ -26,7 +26,9 @@ A recipe is layers between bars: `boing o=-1 v=.5 | marimba n=0,2,4,5 every=.055
 | `from` | only from this level of the combo on (0 to 7) |
 | `follow=0` | does not follow the key or the combo |
 
-Digits play step 0 to 9 of the scale, operators 0 to 3; `=` rises a step with every press of the combo.
+Digits play step 0 to 9 of the scale, operators 0 to 3. `=` rises a step with every press of the combo, without end: after eight levels, in which
+the `from=` layers join in, five more go round and round, each with two voices an octave apart, the upper one fading out while the lower one
+comes in (`CueLevels.voices`; Shepard's scale). No press sounds like the one before, however unevenly the number grows (`Climb`).
 
 Instruments. Pitched: `marimba kalimba celesta tine bell gong glass handpan string epiano fm(ratio index) pluck(q) organ choir flute bowed furin ping
 whale waterphone swell pad sine triangle square liquid bubble block bamboo anvil boing pop horn squeak servo glide(by) zap(rough)`.
