@@ -68,6 +68,7 @@ def measure(where, still=False):
     figures = []
     for b in pieces(fig):
         h = b[3] - b[1]
+        if b[3] > y1 - 45 and h < 100: continue         # a number that can be scrolled fades out at the edge
         r = ratio(L, fig, b, max(3, round(0.055 * h)))        # the edge is what the eye reads: an outline counts, what lies behind it does not
         if r and h > 6: figures.append((r, b))
     signs = []

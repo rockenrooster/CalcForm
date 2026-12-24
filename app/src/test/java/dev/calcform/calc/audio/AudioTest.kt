@@ -43,7 +43,7 @@ class AudioTest {
 
     @Test fun everyCueOfEveryStyleSounds() {
         assertTrue(styles.isNotEmpty())
-        val pool = Executors.newFixedThreadPool(4); val table = StringBuffer()
+        val pool = Executors.newFixedThreadPool(4); val table = StringBuffer(); val wrong = java.util.Collections.synchronizedList(ArrayList<String>())
         val jobs = styles.mapIndexed { i, f -> pool.submit {
             val name = f.nameWithoutExtension; assertTrue(name, StyleId.of(name) != null)
             val text = f.readText(); val section = Sections.first(text, "sound"); assertTrue("$name has no //@sound", section != null)
@@ -52,9 +52,9 @@ class AudioTest {
             for (cue in Cue.entries) for (v in 0 until CueLevels.variants(cue)) {
                 val t0 = System.nanoTime(); val s = voice.render(cue, v, rng); ms += (System.nanoTime() - t0) / 1e6
                 var peak = 0; for (x in s.data) peak = max(peak, abs(x.toInt())); val l = loud(s.data)
-                assertTrue("$name $cue $v clips", peak / 32767f < CueLevels.peak(cue) * 1.02f)
+                if (peak / 32767f >= CueLevels.peak(cue) * 1.02f) wrong.add("$name $cue $v clips")
                 // Equally loud from style to style, unless the peak would have to be too high for that.
-                assertTrue("$name $cue $v is silent: $l", l > CueLevels.loud(cue) * 0.33f)
+                if (l <= CueLevels.loud(cue) * 0.33f) wrong.add("$name $cue $v is silent: %.0f %% of what it should be".format(100 * l / CueLevels.loud(cue)))
                 if (v == 0) table.append("%-14s %-10s %5.2f s  peak %.2f  loud %5.1f dB%n".format(name, cue, s.frames / sr, peak / 32767f, 20 * log10(l)))
                 if (dir != null && (v == 0 || cue == Cue.DIGIT || cue == Cue.EQUALS)) { for (x in s.data) all.add(x); repeat(4800) { all.add(0) } }
             }
@@ -63,6 +63,7 @@ class AudioTest {
         } }
         try { jobs.forEach { it.get() } } finally { pool.shutdown() }
         dir?.let { File(it, "table.txt").writeText(table.toString()) }
+        assertEquals("", wrong.sorted().joinToString("; "))
     }
 
     @Test fun recipesAreRead() {

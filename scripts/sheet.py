@@ -23,7 +23,7 @@ if a.push:
 since = adb('shell', "date '+%m-%d %H:%M:%S.000'").decode().strip()
 only = a.only.split(',') if a.only else [m[0] for m in MOMENTS]
 for s in a.styles:
-    do('fx off; labels off; stats off; tilt 0.0 0.0; speed 45; style %s' % s); time.sleep(3.2 if a.push else 2.6); pics = []
+    do('fx off; labels off; stats off; tilt 0.0 0.0; speed 45; style %s' % s); time.sleep((3.2 if a.push else 2.6) + (3.0 if s == a.styles[0] else 0.0)); pics = []
     for name, cmds, wait in MOMENTS:
         if name not in only: continue
         do('fx off; ' + cmds); time.sleep(wait)
@@ -33,4 +33,4 @@ for s in a.styles:
     for i, p in enumerate(pics): out.paste(p, ((i % cols) * (a.width + 6), (i // cols) * (h + 6)))
     os.makedirs(os.path.join(ROOT, 'captures'), exist_ok=True); out.save(os.path.join(ROOT, 'captures', 'sheet-%s.jpg' % s), quality=90); print('sheet-%s.jpg' % s, out.size, flush=True)
 log = adb('logcat', '-d', '-T', since, '-v', 'brief', 'CalcForm/GL:W', 'CalcForm.Sound:W', 'AndroidRuntime:E', '*:S').decode(errors='replace').strip().splitlines()
-print('\n'.join(l[:300] for l in log if not l.startswith('---------')))
+print('\n'.join(list(dict.fromkeys(l[:260].split('): ', 1)[-1] for l in log if not l.startswith('---------') and '\tat ' not in l))[:14]))

@@ -114,7 +114,8 @@ internal class Bus(val sr: Float, seconds: Float) {
 
     /**
      * DC-blocks, trims the inaudible tail, fades the last stretch and sets the level: the loudest 50 ms above 400 Hz (what a
-     * phone's speaker makes of it) come to [loud], unless the peak would pass [peak] first.
+     * phone's speaker makes of it) come to [loud]. Where [peak] is in the way, deep notes mostly, which such a speaker does not
+     * play at all, the peaks are pressed down softly: their overtones are what is heard of them.
      */
     fun toSample(peak: Float, loud: Float): CueSample {
         // DC blocker (one-pole HP ~12 Hz).
@@ -137,7 +138,8 @@ internal class Bus(val sr: Float, seconds: Float) {
         val hl = Biquad().highpass(400f, 0.707f, sr); val hr = Biquad().highpass(400f, 0.707f, sr)
         val win = max(1, i(0.05f)); var sum = 0f; var most = 0f; var k = 0
         for (s in 0 until n) { val a2 = hl.process(l[s]); val b2 = hr.process(r[s]); sum += a2 * a2 + b2 * b2; if (++k == win) { most = max(most, sum / (2 * win)); sum = 0f; k = 0 } }
-        val g = min(peak / pk, loud / max(1e-6f, kotlin.math.sqrt(most)))
+        val g = min(4f * peak / pk, loud / max(1e-6f, kotlin.math.sqrt(most))); val press = g * pk > peak
+        fun shaped(x: Float): Float { if (!press) return x; val u = x / peak; return peak * u / kotlin.math.cbrt(1f + abs(u * u * u)) }
         val out = ShortArray(frames * 2)
         val fadeStart = frames - fade
         val fadeIn = 8
@@ -145,8 +147,8 @@ internal class Bus(val sr: Float, seconds: Float) {
             var e = g
             if (s >= fadeStart) e *= 0.5f + 0.5f * cos((s - fadeStart).toFloat() / fade * PI_F)
             if (s < fadeIn) e *= s.toFloat() / fadeIn
-            out[2 * s] = (l[s] * e * 32767f).toInt().coerceIn(-32767, 32767).toShort()
-            out[2 * s + 1] = (r[s] * e * 32767f).toInt().coerceIn(-32767, 32767).toShort()
+            out[2 * s] = (shaped(l[s] * e) * 32767f).toInt().coerceIn(-32767, 32767).toShort()
+            out[2 * s + 1] = (shaped(r[s] * e) * 32767f).toInt().coerceIn(-32767, 32767).toShort()
         }
         return CueSample(out, frames)
     }

@@ -101,7 +101,7 @@ internal class CueBank(private val sr: Float, private val dir: File?) {
         const val TAG = "CalcForm.Sound"
         const val MAGIC = 0x43464B31
         /** Raise when any instrument sounds different, so stored sets are made anew (a changed recipe does that by itself). */
-        const val VERSION = 1
+        const val VERSION = 2
         const val KEEP = 5
         val FIRST = IntArray(Cue.entries.size).also { var n = 0; for (c in Cue.entries) { it[c.ordinal] = n; n += CueLevels.variants(c) } }
         val COUNT = Cue.entries.sumOf { CueLevels.variants(it) }

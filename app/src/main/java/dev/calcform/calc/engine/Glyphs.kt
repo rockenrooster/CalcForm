@@ -207,10 +207,11 @@ internal class GlyphBaker(private val sources: Sources) {
                 }
                 return r
             }
-            fun unit(ax: Float, ay: Float, bx: Float, by: Float): FloatArray { val l = max(1e-6f, hypot2(bx - ax, by - ay)); return floatArrayOf((bx - ax) / l, (by - ay) / l) }
+            fun unit(ax: Float, ay: Float, bx: Float, by: Float): FloatArray { val l = hypot2(bx - ax, by - ay); return if (l < 1e-6f) floatArrayOf(1f, 0f) else floatArrayOf((bx - ax) / l, (by - ay) / l) }
             val ds = unit(px[0], py[0], px[1], py[1])
             val de = unit(px[n - 2], py[n - 2], px[n - 1], py[n - 1])
-            val closed = hypot2(px[n - 1] - px[0], py[n - 1] - py[0]) < 1e-3f
+            // A stroke that is hardly longer than nothing is one square of a pixel figure.
+            val closed = len > hw && hypot2(px[n - 1] - px[0], py[n - 1] - py[0]) < 1e-3f
             for (i in 0 until n - 1) {
                 val ra = radius(i); val rb = radius(i + 1)
                 val reach = 2.2f * hw

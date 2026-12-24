@@ -164,7 +164,8 @@ internal class Frame(val state: SceneState) {
         else -> 0f
     }
 
-    private fun place(pad: PadSpec) {
+    /** Where the keys are with the spacing of [pad]: also right after another style has taken over, before its keys are painted. */
+    fun place(pad: PadSpec) {
         val l = state.layout ?: return
         if (l === layout && gap == pad.gap) return
         layout = l; gap = pad.gap

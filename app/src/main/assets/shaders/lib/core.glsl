@@ -87,6 +87,24 @@ uniform vec2 uShake;        // px everything is shaken by just now
 vec4 place(vec2 P) { return vec4((P + uShake) / uOut.xy * 2.0 - 1.0, 0.0, 1.0); }
 vec2 corner() { return vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1) * 2.0 - 1.0; }
 const vec4 GONE = vec4(2.0, 2.0, 2.0, 1.0);
+/** The flight of a particle of = (when=boom): out of the key within `spread` radians of straight up, with a speed between v.x and v.y
+ *  (halves of the shorter side a second), slowed by `drag`, pulled down by `g`. False: it is not there (h.x is larger the stronger the
+ *  = has to be for it). P where it is, V where it goes, px; t seconds since; h random, w power of its = . */
+bool burst(float spread, vec2 v, float drag, float g, float life, out vec2 P, out vec2 V, out float t, out vec4 h, out float w) {
+    int slot = gl_InstanceID & 7; vec4 r = uRing[slot]; float U = unitPx(); h = hash4(float(gl_InstanceID) + boomOf(slot) * 13.7); t = r.z; w = r.w; P = r.xy; V = vec2(0.0, 1.0);
+    if (t > life || h.x > 0.30 + 0.70 * w) return false;
+    float a = (h.y - 0.5) * 2.0 * spread, e = exp(-drag * t); vec2 v0 = vec2(sin(a), cos(a)) * mix(v.x, v.y, h.z) * (0.74 + 0.42 * w) * U;
+    P += vec2((h.w - 0.5) * 1.6 * uKeyBox[18].z, 0.0) + thrown(v0, drag, g * U, t); V = v0 * e - vec2(0.0, g * U / drag * (1.0 - e)); return true;
+}
+/** The flight of a particle of a celebration (when=party life=2.7): tossed in from both sides of the number. */
+bool tossed(out vec2 P, out vec2 V, out float t, out vec4 h) {
+    float n = float(gl_InstanceID), side = (gl_InstanceID & 1) == 0 ? -1.0 : 1.0, U = unitPx(); h = hash4(n + uParty.z * 913.0); t = uParty.x - 0.16 * h.w; P = vec2(0.0); V = vec2(0.0, 1.0);
+    if (t < 0.0 || uParty.x > 2.7) return false;
+    vec2 v0 = vec2(-side * (0.4 + 2.6 * h.x), 1.5 + 3.4 * h.y) * U; float e = exp(-1.9 * t);
+    P = vec2(uPanel.x + side * (uPanel.z + 0.05 * U), uPanel.y - 0.55 * uPanel.w) + thrown(v0, 1.9, 2.5 * U, t); V = v0 * e - vec2(0.0, 2.5 * U / 1.9 * (1.0 - e)); return true;
+}
+/** A particle as a streak: its corner c (-1..1) at P, along V, w and l px half size. */
+vec4 streak(vec2 P, vec2 V, vec2 c, float w, float l) { vec2 d = V / max(length(V), 1e-3); return place(P + vec2(-d.y, d.x) * c.x * w + d * c.y * l); }
 #endif
 /** Points around a five- or n-pointed star, a heart: distances in the units of p. */
 float sdStar(vec2 p, float r, int n, float m) {
@@ -102,6 +120,16 @@ float sdHeart(vec2 p) {
 float sdHex(vec2 p, float r) { const vec3 k = vec3(-0.866025404, 0.5, 0.577350269); p = abs(p); p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy; p -= vec2(clamp(p.x, -k.z * r, k.z * r), r); return length(p) * sign(p.y); }
 /** When the i-th of n figures bursts (leave=pop), seconds after AC. */
 float popAt(float i, float n) { return 0.20 + 0.42 * i / max(n - 1.0, 1.0); }
+/** 1 below or beside the panel, where the keys are, 0 behind the number. */
+float inPad(vec2 P) { return smoothstep(-0.02, 0.04, sdBox(P - uPanel.xy, uPanel.zw) / unitPx()); }
+/** Cells with borders between them (Voronoi): x distance to the nearest border, y a random number of the cell. For bakes. */
+vec2 cells(vec2 p) {
+    vec2 i = floor(p), f = fract(p), mr = vec2(0.0), mg = vec2(0.0); float md = 9.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + 0.1 + 0.8 * hash2(i + g) - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mg = g; } }
+    md = 9.0;
+    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 g = mg + vec2(x, y), r = g + 0.1 + 0.8 * hash2(i + g) - f; if (dot(mr - r, mr - r) > 1e-5) md = min(md, dot(0.5 * (mr + r), normalize(r - mr))); }
+    return vec2(md, hash1(i + mg + 3.7));
+}
 /** Distance to a rounded box (x) and which way it grows (yz). */
 vec3 sdRoundG(vec2 p, vec2 b, float r) {
     vec2 w = abs(p) - b + r, s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0), q = max(w, 0.0); float l = length(q);

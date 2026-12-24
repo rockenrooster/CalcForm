@@ -10,7 +10,7 @@ float shapeHex(vec2 p, vec2 b, float r, float seed) { p = abs(p); float c = b.y 
 float shapePixel(vec2 p, vec2 b, float r, float seed) { p = abs(p); return min(max(p.x - b.x, p.y - b.y + 2.0 * r), min(max(p.x - b.x + r, p.y - b.y + r), max(p.x - b.x + 2.0 * r, p.y - b.y))); }
 /** Uneven and round, no two alike. */
 float shapeBlob(vec2 p, vec2 b, float r, float seed) {
-    float a = atan(p.y * b.x / b.y, p.x) + seed * 6.28; return sdRound(p, b * (0.955 + 0.030 * sin(a * 3.0) + 0.018 * sin(a * 5.0 + seed * 9.0)), r);
+    float a = atan(p.y * b.x / b.y, p.x) + seed * 6.28, w = min(1.9 * b.y / b.x, 1.0); return sdRound(p, b * (0.955 + w * w * (0.030 * sin(a * 3.0) + 0.018 * sin(a * 5.0 + seed * 9.0))), r);
 }
 /** Between a box and an ellipse: pebbles, sweets. */
 float shapeSuper(vec2 p, vec2 b, float r, float seed) { vec2 q = abs(p) / b; float k = 3.2 + 0.8 * seed, l = pow(pow(q.x, k) + pow(q.y, k), 1.0 / k); return (l - 1.0) * min(b.x, b.y) * mix(1.0, length(p) / max(l * min(b.x, b.y), 1.0), 0.35); }

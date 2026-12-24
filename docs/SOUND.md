@@ -38,7 +38,7 @@ Vibration: `tick click rise swell fall` (Android 11), `thud low spin` (12; repla
 A motor that can only be on or off gets longer or shorter pulses instead (`Haptics.pulses`).
 
 Loudness: every cue is levelled by its loudest 50 ms above 400 Hz, which is what a phone's speaker makes of it (`CueLevels.loud`), so styles
-are equally loud. `CF_AUDIO_DIR=<dir>` with the unit tests writes WAV files and a table; `scripts/listen.py` draws them.
+are equally loud. Deep notes that would clip on the way there are pressed down softly (`Bus.toSample`), by 12 dB at most. `CF_AUDIO_DIR=<dir>` with the unit tests writes WAV files and a table; `scripts/listen.py` draws them.
 
 Measured on the Moto: a sound leaves 37 ms after it was asked for, the picture is seen after 41 to 48 ms, the vibration waits 27 ms for both.
 Twenty presses 50 ms apart and twenty `=` in a row: no buffer came too late. A kit is rendered in 0.6 s.

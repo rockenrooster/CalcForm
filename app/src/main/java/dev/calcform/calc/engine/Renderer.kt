@@ -128,6 +128,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         if (layout == null) { nothing(w, h); return }
         choose(w, h)
         val look = cur ?: run { nothing(w, h); return }
+        frame.place(look.pad)
         val s = style!!
         board.set(metrics!!, layout.number, h, layout.px, look.type.leaving)
         board.update(frame.time.toFloat(), frame.dt, state.scroll, frame.wrapped)
