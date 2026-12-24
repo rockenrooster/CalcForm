@@ -48,6 +48,8 @@ internal class Frame(val state: SceneState) {
     val live = BooleanArray(KEYS)
     /** Set by the renderer: the style keeps finished pictures of its keys. */
     var cached = false
+    /** Its = key moves at rest too. */
+    var equalsLives = false
     private var layout: Layout? = null
     private var gap = -1f
 
@@ -75,7 +77,9 @@ internal class Frame(val state: SceneState) {
     val partySize: Int get() = party
     val charging: Float get() = charge.x
     /** Some shock ring is still under way. */
-    val ringing: Boolean get() { for (a in ringAt) if (time - a < 0.95) return true; return false }
+    val ringing: Boolean get() = underWay > 0
+    /** How many of them. */
+    val underWay: Int get() { var n = 0; for (a in ringAt) if (time - a < 0.95) n++; return n }
 
     private var w = 1f; private var h = 1f; private var px = 1f
 
@@ -129,7 +133,7 @@ internal class Frame(val state: SceneState) {
             val x = springs[i].update(if (down) 1f else 0f, if (down) 52f else pad.spring, dt, if (down) 0.9f else pad.damping)
             val a = age(pressedAt[i])
             // Painted afresh only while something happens to it.
-            live[i] = held[i] || a < 1.3f || (i == Key.EQUALS.ordinal && (charge.x > 0.004f || time - boomAt < COMBO_LASTS + 0.1))
+            live[i] = held[i] || a < 1.3f || (i == Key.EQUALS.ordinal && (equalsLives || charge.x > 0.004f || time - boomAt < COMBO_LASTS + 0.1))
             put(KEY + i, x, a, exp(-a * 3.2f), kind(i) + if (live[i] || !cached) 10f else 0f)
         }
     }
@@ -217,7 +221,7 @@ internal class Frame(val state: SceneState) {
     }
 
     /** How many figures AC took away, told by the board. */
-    fun clearing(figures: Int) { cleared = min(1.0, ln(1.0 + figures) / ln(40.0)).toFloat(); data[CLEAR * 4 + 1] = cleared }
+    fun clearing(figures: Int, block: FloatArray) { put(WAS, block[0], block[1], block[2], block[3]); cleared = min(1.0, ln(1.0 + figures) / ln(40.0)).toFloat(); data[CLEAR * 4 + 1] = cleared }
     private fun no() { noAt = time; busy(1.0) }
     private fun busy(seconds: Double) { touchedAt = time; busyUntil = max(busyUntil, time + seconds) }
     private fun seed(n: Int): Float { var x = n * -0x61c88647; x = x xor (x ushr 15); return (x and 0xFFFF) / 65536f }
@@ -244,7 +248,7 @@ internal class Frame(val state: SceneState) {
         // Places in the block, in vec4 (lib/frame.glsl).
         const val OUT = 0; const val T = 1; const val TILT = 2; const val BASE = 3; const val ACCENT = 4; const val INK = 5
         const val BOX = 6; const val PANEL = 7; const val FIG = 8; const val FIG_B = 9; const val BOOM = 10; const val BOOM_B = 11; const val FLASH = 12; const val CLEAR = 13; const val PARTY = 14; const val HEAT = 15; const val VEIL = 16
-        const val RING = 17; const val WAVE = RING + RINGS; const val TAP = WAVE + 4; const val KEY_BOX = TAP + TAPS; const val KEY = KEY_BOX + 24
+        const val WAS = 17; const val RING = 18; const val WAVE = RING + RINGS; const val TAP = WAVE + 4; const val KEY_BOX = TAP + TAPS; const val KEY = KEY_BOX + 24
         const val CELL = KEY + 24
         const val VEC4S = CELL + 24
     }

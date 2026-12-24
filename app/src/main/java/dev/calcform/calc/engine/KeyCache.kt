@@ -45,14 +45,15 @@ internal class KeyCache {
         return true
     }
 
-    /** Paints what has to be painted: [all] of it, or a few keys. [draw] draws the key it is given with everything set up. */
-    fun refresh(f: Frame, tilt: Tilt, all: Boolean, draw: (Int, Float, Float) -> Unit) {
+    /** Paints what has to be painted: [all] of it, or a few keys; [always] a few, because what lies behind the glass moves slowly. [draw] draws the key it is given with everything set up. */
+    fun refresh(f: Frame, all: Boolean, always: Boolean, draw: (Int, Float, Float) -> Unit) {
         val tx = f.data[Frame.TILT * 4]; val ty = f.data[Frame.TILT * 4 + 1]
         var left = if (all) Frame.KEYS else PER_FRAME
         var bound = false
+        val from = turn
         for (n in 0 until Frame.KEYS) {
-            val i = (turn + n) % Frame.KEYS
-            if (!stale[i] && abs(tx - tiltX[i]) < 0.03f && abs(ty - tiltY[i]) < 0.03f) continue
+            val i = (from + n) % Frame.KEYS
+            if (!stale[i] && !always && abs(tx - tiltX[i]) < 0.03f && abs(ty - tiltY[i]) < 0.03f) continue
             if (!bound) { target.bind(discard = false); GLES30.glEnable(GLES30.GL_SCISSOR_TEST); bound = true }
             val c = (Frame.CELL + i) * 4; val b = (Frame.KEY_BOX + i) * 4
             GLES30.glScissor(f.data[c].toInt() - 1, f.data[c + 1].toInt() - 1, ceil(cellW[i]).toInt() + 3, ceil(cellH[i]).toInt() + 3)

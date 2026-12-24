@@ -49,14 +49,16 @@ object Styles {
     private val known = arrayOfNulls<Style>(StyleId.entries.size)
 
     /** Those with a shader file. */
-    val all: List<StyleId> by lazy { val there = app.assets.list("shaders/styles")?.toSet() ?: emptySet(); StyleId.entries.filter { it.file.substringAfterLast('/') in there } }
+    val all: List<StyleId> get() = there ?: find().also { there = it }
+    @Volatile private var there: List<StyleId>? = null
+    private fun find(): List<StyleId> { val names = (app.assets.list("shaders/styles") ?: emptyArray()).toSet() + dev.calcform.calc.engine.Sources(app).pushed("shaders/styles"); return StyleId.entries.filter { it.file.substringAfterLast('/') in names } }
 
     fun init(context: Context) { app = context.applicationContext }
 
     @Synchronized fun of(id: StyleId): Style = known[id.ordinal] ?: read(id).also { known[id.ordinal] = it }
 
     /** Development: the file has changed. */
-    @Synchronized fun forget() = known.fill(null)
+    @Synchronized fun forget() { known.fill(null); there = null }
 
     private fun read(id: StyleId): Style {
         val text = try { dev.calcform.calc.engine.Sources(app).text(id.file) } catch (_: java.io.IOException) { "" }

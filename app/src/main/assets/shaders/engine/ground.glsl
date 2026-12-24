@@ -31,7 +31,8 @@ VARY vec2 vUv; VARY mediump vec2 vLight; VARY mediump vec3 vWave;
 layout(location = 0) out mediump vec4 o;
 void main() {
     mediump vec3 c = texture(uScene, vUv).rgb;
-    if (uRaw > 0.5) { vec2 e = uPx * 0.25 / uOut.xy; o = vec4(0.25 * (texture(uScene, vUv + e).rgb + texture(uScene, vUv - e).rgb + texture(uScene, vUv + vec2(e.x, -e.y)).rgb + texture(uScene, vUv + vec2(-e.x, e.y)).rgb) + vWave, 1.0); return; }
+    if (uRaw > 0.5) { vec2 e = uPx * 0.25 / uOut.xy; o = vec4(0.25 * (texture(uScene, vUv + e).rgb + texture(uScene, vUv - e).rgb + texture(uScene, vUv + vec2(e.x, -e.y)).rgb + texture(uScene, vUv + vec2(-e.x, e.y)).rgb) + vWave, 1.0);
+        oLight = vec4(graded((o.rgb + texture(uBloom, vUv).rgb * uPostB.w) * vLight.x), 1.0); return; }      // with the glow of the frame before
     mediump vec3 glow = texture(uBloom, vUv).rgb;
     if (uPostB.y > 0.0) c = mix(c, glow * uPostC.x + c * 0.25, uPostB.y);
     o = vec4(finish((c + vWave + glow * uPostB.w) * vLight.x, vLight.y), 1.0);

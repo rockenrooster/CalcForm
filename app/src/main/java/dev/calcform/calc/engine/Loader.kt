@@ -132,6 +132,8 @@ internal class Loader(private val context: Context, share: EGLContext, private v
 
         // ---- bakes, each may read the ones before it ----
         for (b in bakeParts) {
+            b.args["text"]?.let { textures[baked++] = Words.bake(it.split(','), b.args["font"] ?: "sans-serif-black", b.args["italic"] == "1") }
+            if ("text" in b.args) continue
             val outs = b.int("out", 1)
             val fs = fh + samplers(baked) + BAKE + (if (outs > 1) "layout(location = 1) out vec4 o2;\n" else "") + common + b.numbered
             val p = programs.build("$name/bake ${b.name}", programs.fullscreen(), fs, names) ?: return undo()
@@ -176,7 +178,7 @@ internal class Loader(private val context: Context, share: EGLContext, private v
         val outline = programs.include("shape") + "float keyShape(vec2 p, vec2 b, float r, float seed) { return shape${shape.replaceFirstChar(Char::uppercase)}(p, b, r, seed); }\n"
         val keyParts = Sections.split(sources.text("shaders/engine/keys.glsl"))
         val keyPart = first("keys") ?: run { Log.e(Gl.TAG, "$name has no //@keys"); return undo() }
-        val fin = programs.include("final")
+        val fin = post.defines + programs.include("final")
         val keyVert = { define: String -> vh + define + fin + (if (once.isEmpty()) "" else "#define ONCE 1\n" + flat("out")) + common + (if (once.isEmpty()) "" else "void onceAll() { $sets }\n") + (first("move")?.numbered ?: NO_MOVE) + first("vert", keyParts)!!.code }
         val keys = program("keys", keyVert(""),
             fh + fin + programs.dev + all + flat + common + outline + (if (keyPart.args["label"] == "own") "" else LABEL_AT) + keyPart.numbered + first("frag", keyParts)!!.code) ?: return undo()
@@ -210,17 +212,17 @@ internal class Loader(private val context: Context, share: EGLContext, private v
             val decl = all + "uniform float uCount;\n" + flatNone(once, common) + s.numbered + "\n"
             // Behind the keys a sprite is part of the world, before them it goes to the screen.
             val front = s.args["layer"] != "back" && s.args["layer"] != "scene"
-            val p = program(s.name, vh + decl + v.numbered, fh + (if (front) fin else "") + decl + f.numbered + (if (front) SPRITE_SHOWN else SPRITE_MAIN)) ?: return undo()
+            val p = program(s.name, vh + decl + v.numbered, fh + (if (front) fin else "") + decl + f.numbered + (if (!front) SPRITE_MAIN else if (s.args["over"] == "1") SPRITE_OVER else SPRITE_SHOWN)) ?: return undo()
             val count = s.int("count", 0)
             sprites.add(Sprites(s.name, p, if (s.args["fixed"] == "1") count else max(1, (count * share).roundToInt()), s.int("verts", 4),
                 when (s.args["blend"]) { "add" -> Blend.ADD; "multiply" -> Blend.MULTIPLY; "none" -> Blend.NONE; else -> Blend.OVER },
                 when (s.args["layer"]) { "back" -> Layer.BACK; "scene" -> Layer.SCENE; "front" -> Layer.FRONT; else -> Layer.STAGE },
-                On.entries.firstOrNull { it.name.equals(s.args["when"], true) } ?: On.ALWAYS, s.float("life", 1.5f)))
+                On.entries.firstOrNull { it.name.equals(s.args["when"], true) } ?: On.ALWAYS, s.float("life", 1.5f), s.args["fixed"] == "1"))
         }
         if (Dev.on) Gl.check("$name load")
         GLES30.glFinish()   // everything is done when the render thread sees it
         return Look(key, type, pad, post, atlas, tiny, labels, main, back, backPart?.float("scale", 0.25f) ?: 0.25f, backPart?.int("every", 1) ?: 1, backPart?.args?.get("mips") == "1", backPart?.args?.get("history") == "1",
-            keys, cached, digits, small, halo, shadow, "uFrost" in keyPart.code || "uFrost" in common, cache, keyPart.args["glow"] == "1", mainPart.args["lively"] == "1", digitPart.float("reach", 0.12f), digitPart.float("halo", GlyphAtlas.PAD), sprites, textures)
+            keys, cached, digits, small, halo, shadow, "uFrost" in keyPart.code || "uFrost" in common, cache, keyPart.args["equals"] == "live", keyPart.args["refresh"] == "1", keyPart.args["glow"] == "1", mainPart.args["lively"] == "1", digitPart.float("reach", 0.12f), digitPart.float("halo", GlyphAtlas.PAD), digitPart.args["crisp"] == "1", sprites, textures)
     }
 
     /** Figures, shadows and sprites have vertex shaders of their own, without the values of //@frame: code that is shared with them must not count on those. */
@@ -271,8 +273,9 @@ internal class Loader(private val context: Context, share: EGLContext, private v
         const val BAKE = "uniform vec4 uBake;\nvec2 bakeUv() { return gl_FragCoord.xy * uBake.zw; }\nlayout(location = 0) out vec4 o;\n"
         const val LOOKUPS = "uniform sampler2D uBack;\nuniform sampler2D uPrev;\nuniform sampler2D uFrost;\nuniform sampler2D uScene;\n"
         const val BACK_MAIN = "\nlayout(location = 0) out vec4 o;\nvoid main() { vec4 c = back(here()); c.rgb = max(c.rgb, 0.0) * (1.0 + (ign(gl_FragCoord.xy) - 0.5) * vec3(0.016, 0.016, 0.032)); o = c; }\n"
-        const val WORLD_MAIN = "\nlayout(location = 0) out vec4 o;\nvoid main() { o = vec4(max(world(here()), 0.0) * (1.0 + (ign(gl_FragCoord.xy) - 0.5) * vec3(0.016, 0.016, 0.032)), 1.0); }\n"
-        const val SPRITE_SHOWN = "\nlayout(location = 0) out vec4 o;\nvoid main() { o = shown(sprite(), limitAt(gl_FragCoord.xy * uPx)); }\n"
+        const val WORLD_MAIN = "\nuniform float uGrain;\nlayout(location = 0) out vec4 o;\nvoid main() { vec3 c = max(world(here()), 0.0) * (1.0 + (ign(gl_FragCoord.xy) - 0.5) * vec3(0.016, 0.016, 0.032)); if (uGrain > 0.0) c += (ign(gl_FragCoord.yx + fract(uT.x * 7.3) * 61.0) - 0.5) * uGrain * sqrt(c + 0.0006); o = vec4(max(c, 0.0), 1.0); }\n"
+        const val SPRITE_OVER = "\nlayout(location = 0) out vec4 o;\nvoid main() { o = shown(sprite(), limitAt(gl_FragCoord.xy * uPx)); }\n"
+        const val SPRITE_SHOWN = "\nuniform mediump sampler2D uCalm;\nlayout(location = 0) out vec4 o;\nvoid main() { vec2 P = gl_FragCoord.xy * uPx; mediump float left = 1.0 - texture(uCalm, P / uOut.xy).r; if (left < 0.01) discard; o = shown(sprite() * left, limitAt(P)); }\n"
         const val SPRITE_MAIN = "\nlayout(location = 0) out vec4 o;\nvoid main() { o = sprite(); }\n"
         const val NO_MOVE = "void keyMove(int i, inout vec2 at, inout vec2 grow) {}\n"
         const val LABEL_AT = "vec2 labelAt(Key k) { return k.p; }\n"

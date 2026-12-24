@@ -27,7 +27,7 @@ import java.util.Random
  *   adb shell am broadcast -n dev.calcform.calc.debug/dev.calcform.calc.dev.DevReceiver --es do "style CANDY; keys 12*3=="
  * Commands, one after the other: style <name>, keys <0-9 . + - * / = C(lear) <(back) n(egative) % s(quare)>, speed <ms between keys>,
  * number <how many digits>, fx equals|clear|party <s> (presses = or AC and stops the clock so long after), fx off, labels on|off (only
- * figures and signs, white on black), stats on [flashes] [time|passes]|off (flashes: counts them; passes: GPU time of each, but that slows
+ * figures and signs, white on black), stats on [flashes] [trace] [time|passes]|off (flashes: counts them; trace: and writes them down frame by frame, scripts/flashes.py; passes: GPU time of each, but that slows
  * everything down), scale <0..1, 0 = adaptive>, quality <name>, calm on|off, reload, mute on|off (kept), hush on|off
  * (while mute: the mixer runs all the same, and puts out silence), sound (logs how it is doing),
  * open GALLERY|SETTINGS|NONE, room <zoom> [font] (as on a phone that much smaller, with that much larger type), turn land|port|free,
@@ -68,11 +68,11 @@ class DevReceiver : BroadcastReceiver() {
             "labels" -> Dev.labels = on
             "where" -> s?.layout?.let { l -> fun b(b: dev.calcform.calc.core.Box) = "%.0f,%.0f,%.0f,%.0f".format(java.util.Locale.US, b.left, b.top, b.right, b.bottom)
                 Log.i("CalcForm", "where number=${b(l.number)} " + Key.entries.joinToString(" ") { "$it=${b(l.cells[it.ordinal])}" }) }
-            "stats" -> { Dev.stats = on; Dev.passes = "passes" in a; Dev.time = "time" in a || Dev.passes; Dev.flashes = "flashes" in a }
+            "stats" -> { Dev.stats = on; Dev.passes = "passes" in a; Dev.time = "time" in a || Dev.passes; Dev.flashes = "flashes" in a; Dev.trace = "trace" in a }
             "scale" -> Dev.scale = f(1)
             "quality" -> Quality.entries.firstOrNull { it.name.equals(a.getOrNull(1), true) }?.let { q -> SettingsStore.update { it.copy(quality = q) } }
             "calm" -> SettingsStore.update { it.copy(calm = on) }
-            "reload" -> Dev.reload++
+            "reload" -> { dev.calcform.calc.styles.Styles.forget(); Dev.reload++ }
             "mute" -> { Tools.mute(context, on); Tools.hush = false }
             "hush" -> Tools.hush = on
             "sound" -> Log.i("CalcForm", "sound: ${dev.calcform.calc.audio.Sound.report()}; vibration: ${dev.calcform.calc.haptics.Haptics.abilities}")

@@ -109,3 +109,12 @@ vec3 sdRoundG(vec2 p, vec2 b, float r) {
 }
 /** Spreads an edge of w px: 1 inside, 0 outside. */
 float soft(float dPx, float w) { return 1.0 - smoothstep(-w, w, dPx); }
+/** Distance to word i of a //@bake NAME text=..., p in heights of its cell from the middle (a cell is 2 wide), in the same units, negative inside. */
+float wordD(sampler2D words, int i, vec2 p) {
+    vec2 q = vec2(p.x * 0.5, p.y) + 0.5, in_ = clamp(q, 0.02, 0.98); float t = texture(words, (vec2(i % 2, (i / 2) % 4) + in_) / vec2(2.0, 4.0)).r;
+    return in_ == q ? (0.5 - t) * 2.0 * 48.0 / 128.0 : 0.35;
+}
+/** 1 on the edge of a sign and inside, 0 where its cell ends (a quarter of its height away): for glows and dark backings around it. */
+float near(float d, float cap) { float x = sat(1.0 - max(d, 0.0) / (0.24 * cap)); return x * x; }
+/** A backing for the number: 1 behind all of its figures, fading to 0 within m (of the screen's half shorter side) around them. */
+float behind(vec2 P, float m) { float U = unitPx() * m; return 1.0 - smoothstep(-U, 0.0, sdRound(P - uFig.xy, uFig.zw + U, U)); }

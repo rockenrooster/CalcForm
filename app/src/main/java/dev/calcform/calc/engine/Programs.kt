@@ -19,13 +19,13 @@ internal object Units {
     const val FROST = 7      // uFrost: the world, blurred, for glass keys
     const val BLOOM = 8      // uBloom
     const val SRC = 9        // uSrc: whatever an engine pass reads
-    const val STAGE = 10     // uStage: a small copy of all that is seen, for glow and the limit on flashes; uKeyCache: finished keys
+    const val STAGE = 10     // uStage: a small copy of all that is seen, for glow and the limit on flashes; uKeyCache: finished keys; uCalm: where particles keep clear
     const val LIMIT = 11     // uLimit: what the flash limit leaves of the light, 4 x 8
     const val BAKE0 = 12     // b_<name>: the style's bakes, in file order
 
     fun of(name: String): Int = when (name) {
         "uNoise" -> NOISE; "uFbm" -> FBM; "uAtlas" -> ATLAS; "uLabels" -> LABELS; "uBack" -> BACK; "uPrev" -> PREV
-        "uScene" -> SCENE; "uFrost" -> FROST; "uBloom" -> BLOOM; "uSrc" -> SRC; "uStage", "uKeyCache" -> STAGE; "uLimit" -> LIMIT
+        "uScene" -> SCENE; "uFrost" -> FROST; "uBloom" -> BLOOM; "uSrc" -> SRC; "uStage", "uKeyCache", "uCalm" -> STAGE; "uLimit" -> LIMIT
         else -> -1
     }
 }
@@ -59,6 +59,9 @@ internal class Program(val id: Int, val label: String) {
 internal class Sources(private val context: Context) {
     private val override: File? = if (Dev.on) context.getExternalFilesDir("dev") else null
 
+    /** Development: files pushed into a folder. */
+    fun pushed(path: String): List<String> = override?.let { File(it, path).list()?.toList() } ?: emptyList()
+
     fun text(path: String): String {
         override?.let { File(it, path) }?.takeIf { it.isFile }?.let { return it.readText() }
         return context.assets.open(path).use { it.readBytes().decodeToString() }
@@ -76,24 +79,25 @@ internal class Programs(private val context: Context, val sources: Sources, /** 
     var compileMs = 0L
 
     /** After a hot reload. */
-    fun forgetSources() { libs.clear() }
+    fun forgetSources() { libs.clear(); for (p in engine.values) p.release(); engine.clear() }
 
     private fun lib(name: String): String = libs.getOrPut(name) { sources.text("shaders/lib/$name.glsl") }
 
-    /** An engine program: shaders/engine/<name>.glsl with a `//@vert` and a `//@frag` part (or only a fragment). */
-    fun engine(name: String): Program = engine.getOrPut(name) {
+    /** An engine program: shaders/engine/<name>.glsl with a `//@vert` and a `//@frag` part (or only a fragment). [defines]: what lib/final.glsl is told of the style. */
+    fun engine(name: String, defines: String = ""): Program = engine.getOrPut(if (defines.isEmpty()) name else name + defines) {
+        val fin = if (name in TONED) defines + include("final") else ""
         val parts = Sections.split(sources.text("shaders/engine/$name.glsl"))
         val head = parts.firstOrNull { it.kind == "" }?.code ?: ""
         val vert = parts.firstOrNull { it.kind == "vert" }?.code
         val frag = parts.first { it.kind == "frag" }.code
-        build("engine/$name", vert?.let { vertexHead(3) + (if (name in TONED) include("final") else "") + head + it } ?: fullscreen(), fragmentHead(3) + (if (name in TONED) include("final") else "") + head + frag)
+        build("engine/$name", vert?.let { vertexHead(3) + fin + head + it } ?: fullscreen(), fragmentHead(3) + fin + head + frag)
             ?: error("engine shader $name does not compile")
     }
 
     fun vertexHead(quality: Int) = "#version 300 es\n#define VERTEX 1\n#define QUALITY $quality\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n" + lib("frame") + "\n" + lib("core") + "\n"
     fun fragmentHead(quality: Int) = "#version 300 es\n#define FRAGMENT 1\n${if (encode) "#define ENCODE 1\n" else ""}#define QUALITY $quality\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n" + lib("frame") + "\n" + lib("core") + "\n"
     /** Development builds can show nothing but the figures and signs (scripts/contrast.py). */
-    val dev: String = if (Dev.on) "#define DEV 1\nuniform float uMask;\n" else ""
+    val dev: String = if (Dev.on) "#define DEV 1\n" else ""
     fun include(name: String) = lib(name) + "\n"
     fun fullscreen(head: String = "#version 300 es\n", first: String = "") = head + "void main() { $first vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }\n"
 
@@ -141,7 +145,7 @@ internal class Programs(private val context: Context, val sources: Sources, /** 
 
     private companion object {
         /** Engine passes that work with what the screen will show: lib/final comes before them. */
-        val TONED = setOf("ground", "meter")
+        val TONED = setOf("ground", "meter", "limit", "aura")
     }
 
     private fun compile(type: Int, src: String, label: String): Int {

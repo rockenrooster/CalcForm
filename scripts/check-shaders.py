@@ -14,7 +14,7 @@ def const(name):
     """A string constant of Loader.kt, so that both sides always use the same text."""
     m = re.search(r'const val %s = "((?:[^"\\]|\\.)*)"' % name, SRC)
     return m.group(1).encode().decode('unicode_escape')
-BAKE, LOOKUPS, BACK_MAIN, WORLD_MAIN, SPRITE_MAIN, SPRITE_SHOWN, NO_MOVE, LABEL_AT = map(const, ('BAKE', 'LOOKUPS', 'BACK_MAIN', 'WORLD_MAIN', 'SPRITE_MAIN', 'SPRITE_SHOWN', 'NO_MOVE', 'LABEL_AT'))
+BAKE, LOOKUPS, BACK_MAIN, WORLD_MAIN, SPRITE_MAIN, SPRITE_SHOWN, SPRITE_OVER, NO_MOVE, LABEL_AT = map(const, ('BAKE', 'LOOKUPS', 'BACK_MAIN', 'WORLD_MAIN', 'SPRITE_MAIN', 'SPRITE_SHOWN', 'SPRITE_OVER', 'NO_MOVE', 'LABEL_AT'))
 
 def colours(code):
     def f(m):
@@ -34,8 +34,12 @@ def sections(text):
     for s in out: s['raw'] = colours('\n'.join(s['code']) + '\n'); s['src'] = '#line %d\n%s' % (s['line'], s['raw'])
     return [s for s in out if s['kind'] or s['raw'].strip()]
 
-FRAME, CORE, SHAPE, LEAVE, CHANGE, FINAL = (read('lib/%s.glsl' % n) + '\n' for n in ('frame', 'core', 'shape', 'leave', 'change', 'final'))
-DEV = '#define DEV 1\nuniform float uMask;\n'
+FRAME, CORE, SHAPE, LEAVE, CHANGE, LIB_FINAL = (read('lib/%s.glsl' % n) + '\n' for n in ('frame', 'core', 'shape', 'leave', 'change', 'final'))
+DEV = '#define DEV 1\n'
+def defines(post):
+    """PostSpec.defines in engine/Look.kt."""
+    f = lambda k, d: float(post.get(k, d))
+    return ('#define FLAT 1\n' if f('flat', 0) > 0.5 else '') + ('#define SATURATION 1\n' if f('saturation', 1) != 1 else '') + ('#define CONTRAST 1\n' if f('contrast', 0) != 0 else '')
 def head(kind, q): return '#version 300 es\n#define %s 1\n' % kind + ('#define ENCODE 1\n' if kind == 'FRAGMENT' and q == 1 else '') + '#define QUALITY %d\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n%s%s' % (q, FRAME, CORE)
 def cap(s): return s[:1].upper() + s[1:]
 def fullscreen(top='#version 300 es\n', first=''): return top + 'void main() { ' + first + ' vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }\n'
@@ -46,6 +50,7 @@ def jobs_for(path, own, name, qualities, plain=False):
     first = lambda kind, of=None: next((s for s in (of or parts) if s['kind'] == kind), None)
     args = lambda kind: (next((s for s in own if s['kind'] == kind), None) or dict(args={}))['args']
     type_, pad = args('type'), args('pad')
+    FINAL = defines((first('post') or dict(args={}))['args']) + LIB_FINAL
     common = '\n'.join(s['src'] for s in parts if s['kind'] == 'common') + '\n'
     bakes = [s for s in parts if s['kind'] == 'bake']; names = []
     for b in bakes: names += [b['name']] + ([b['name'] + '2'] if int(b['args'].get('out', 1)) > 1 else [])
@@ -70,6 +75,7 @@ def jobs_for(path, own, name, qualities, plain=False):
         made = 0
         for b in bakes:
             two = int(b['args'].get('out', 1)) > 1
+            if 'text' in b['args']: made += 1; continue
             yield name, 'bake ' + b['name'], q, fullscreen(), fh + samplers(made) + BAKE + ('layout(location = 1) out vec4 o2;\n' if two else '') + common + b['src']
             made += 2 if two else 1
         if first('back'): yield name, 'back', q, screen, fh + allof + flat('in') + common + first('back')['src'] + BACK_MAIN
@@ -101,7 +107,7 @@ def jobs_for(path, own, name, qualities, plain=False):
             assert v['kind'] == 'vert' and f['kind'] == 'frag', '%s/%s needs //@vert and //@frag' % (name, s['name'])
             decl = allof + 'uniform float uCount;\n' + none + s['src'] + '\n'
             front = s['args'].get('layer') not in ('back', 'scene')
-            yield name, s['name'], q, vh + decl + v['src'], fh + (FINAL if front else '') + decl + f['src'] + (SPRITE_SHOWN if front else SPRITE_MAIN)
+            yield name, s['name'], q, vh + decl + v['src'], fh + (FINAL if front else '') + decl + f['src'] + (SPRITE_MAIN if not front else SPRITE_OVER if s['args'].get('over') == '1' else SPRITE_SHOWN)
 
 def engine_jobs():
     toned = set(re.search(r'TONED = setOf\(([^)]*)\)', open(os.path.join(os.path.dirname(KT), 'Programs.kt'), encoding='utf-8').read()).group(1).replace('"', '').replace(' ', '').split(','))
@@ -110,8 +116,9 @@ def engine_jobs():
         if name in ('keys', 'digits', 'shadow', 'plain', 'party'): continue       # parts of every style
         parts = sections(read('engine/' + os.path.basename(p)))
         get = lambda k: next((s['raw'] for s in parts if s['kind'] == k), None); top = get('') or ''
-        fin = FINAL if name in toned else ''
-        yield 'engine', name, 3, (head('VERTEX', 3) + fin + top + get('vert')) if get('vert') else fullscreen(), head('FRAGMENT', 3) + fin + top + get('frag')
+        for more in ('', '#define FLAT 1\n#define SATURATION 1\n#define CONTRAST 1\n', '#define SATURATION 1\n') if name == 'ground' else ('',):
+            fin = more + LIB_FINAL if name in toned else ''
+            yield 'engine', name, 3, (head('VERTEX', 3) + fin + top + get('vert')) if get('vert') else fullscreen(), head('FRAGMENT', 3) + fin + top + get('frag')
 
 def main():
     args = sys.argv[1:]

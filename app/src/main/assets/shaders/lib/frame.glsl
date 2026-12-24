@@ -18,6 +18,7 @@ layout(std140) uniform Frame {
     vec4 uParty;      // a new name of size: x seconds since, y which (1 million, 2 billion ...), z random
     vec4 uHeat;       // x how fast keys are pressed 0..1, y how long the combo is 0..1, z seconds since the last press, w seconds since the last "no"
     vec4 uVeil;       // x a sheet is open 0..1, y calm effects 0..1, z shake px, w which key was pressed last
+    vec4 uWas;        // the block of figures that AC has taken away: xy centre, zw half size
     vec4 uRing[8];    // the last shock rings of = : xy where, z seconds since, w power; every one keeps its place, for particles to belong to
     vec4 uWave[4];    // the latest four of them that are still under way, latest first (z large: no more of them), for everything that they push or light
     vec4 uTap[8];     // the last touches: xy where, z seconds since, w strength

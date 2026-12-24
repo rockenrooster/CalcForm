@@ -60,6 +60,8 @@ internal class PadSpec(s: Section?) : Spec(s) {
     val label = f("label", 0.40f)
     /** How much the shock of = pushes the keys. */
     val hop = f("hop", 1f)
+    /** How much of the light that runs with it they catch. */
+    val lit = f("lit", 0.5f)
     val shadow = f("shadow", 0.45f)
     val blur = f("blur", 9f)
     val drop = f("drop", 5f)
@@ -79,6 +81,10 @@ internal class PostSpec(s: Section?) : Spec(s) {
     val grain = f("grain", 0.015f)
     val saturation = f("saturation", 1f)
     val contrast = f("contrast", 0f)
+    /** Printed colours: what is 1.0 is white, bright things are not rolled off. */
+    private val flat = f("flat", 0f)
+    /** What lib/final.glsl is told of all this before it is compiled. */
+    val defines = (if (flat > 0.5f) "#define FLAT 1\n" else "") + (if (saturation != 1f) "#define SATURATION 1\n" else "") + (if (contrast != 0f) "#define CONTRAST 1\n" else "")
     /** How much a strong = shakes the picture (dp) and its shock rings bend it. */
     val shake = f("shake", 5f)
     val bend = f("bend", 0.02f)
@@ -95,7 +101,9 @@ internal enum class Layer { BACK, SCENE, STAGE, FRONT }
 internal enum class On { ALWAYS, BOOM, CLEAR, PARTY, TAP, CHARGE }
 
 /** Instanced quads of a style. */
-internal class Sprites(val name: String, val program: Program, val count: Int, val verts: Int, val blend: Blend, val layer: Layer, val on: On, val life: Float)
+internal class Sprites(val name: String, val program: Program, val count: Int, val verts: Int, val blend: Blend, val layer: Layer, val on: On, val life: Float,
+    /** Always all of them, whatever the quality and however quickly = is pressed. */
+    val fixed: Boolean)
 
 /** Which build of a style: rebuilt when any of these changes. */
 internal data class LookKey(val style: StyleId, val quality: Quality, val w: Int, val h: Int, val revision: Int, val plain: Boolean = false)
@@ -113,12 +121,16 @@ internal class Look(
     val frost: Boolean,
     /** Keys at rest look the same from one moment to the next, so that their finished picture can be kept. */
     val cache: Boolean,
+    /** The = key is painted live all the time; the others are painted anew one after the other, because they show something that moves. */
+    val equalsLives: Boolean, val refresh: Boolean,
     /** Its keys give light of their own: what they glow by is painted for the glow, brighter than the screen can show it. */
     val glowing: Boolean,
     /** Its world flickers or lights up by itself (lightning, neon): glow and the flash limit look at every frame. */
     val lively: Boolean,
     /** How far around a figure its paint and its halo reach, in caps. */
     val reach: Float, val haloReach: Float,
+    /** The halo has edges to be seen: painted at full size, figure by figure. Else once for all, a quarter of the size. */
+    val crisp: Boolean,
     val sprites: List<Sprites>,
     val bakes: IntArray,
 ) {

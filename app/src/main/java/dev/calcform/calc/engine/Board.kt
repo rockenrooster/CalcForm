@@ -62,6 +62,10 @@ internal class Board {
         if (known) { build(Did.NOTHING, LONG_AGO, still = true); follow(0f) }
     }
 
+    private var solvedAt = LONG_AGO
+    /** This result follows the last one so quickly that its figures are exchanged at once: a counter that runs can be read, one that slams in ten times a second cannot. */
+    private var quick = false
+
     /** A key has been worked out. [t]: seconds, the shaders' clock. Returns how many figures AC took away. */
     fun show(a: Answer, t: Float): Int {
         val before = shown
@@ -71,6 +75,9 @@ internal class Board {
         if (metrics == null) return 0
         if (a.sheet.did == Did.FAILED && !first) return 0
         if (first) { build(Did.NOTHING, t, still = true); follow(0f); return 0 }
+        val solved = a.sheet.did == Did.SOLVED
+        quick = solved && t - solvedAt < QUICK
+        if (solved) solvedAt = t
         val zero = before.value.isZero && before.count == 1L
         if (a.sheet.did == Did.CLEARED && !zero) {
             val n = live
@@ -218,16 +225,16 @@ internal class Board {
             val fx = mix(b[q + 4], b[q], e); val fy = mix(b[q + 5], b[q + 1], e); val fc = mix(b[q + 6], b[q + 2], e.coerceIn(0f, 1f))
             val moved = !stay && (kotlin.math.abs(fx - x) > 0.4f || kotlin.math.abs(fy - y) > 0.4f || kotlin.math.abs(fc - c) > 0.2f)
             if (moved) { a[o + 4] = fx; a[o + 5] = fy; a[o + 6] = fc; a[o + 7] = t0 } else { a[o + 4] = x; a[o + 5] = y; a[o + 6] = c; a[o + 7] = LONG_AGO }
-            a[o + 3] = if (solved) t0 + turn else b[q + 3]
+            a[o + 3] = if (quick) LONG_AGO else if (solved) t0 + turn else b[q + 3]
             val was = b[q + 8].toInt()
             a[o + 8] = glyph.toFloat()
-            if (was != glyph && !stay) { a[o + 9] = was.toFloat(); a[o + 10] = t0 + (if (solved) turn else 0f) } else if (was != glyph) { a[o + 9] = -1f; a[o + 10] = LONG_AGO } else { a[o + 9] = b[q + 9]; a[o + 10] = b[q + 10] }
+            if (was != glyph && !stay && !quick) { a[o + 9] = was.toFloat(); a[o + 10] = t0 + (if (solved) turn else 0f) } else if (was != glyph) { a[o + 9] = -1f; a[o + 10] = LONG_AGO } else { a[o + 9] = b[q + 9]; a[o + 10] = b[q + 10] }
             a[o + 11] = b[q + 11]
             a[o + 15] = b[q + 15]
         } else {
             a[o + 4] = x; a[o + 5] = y; a[o + 6] = c; a[o + 7] = LONG_AGO
-            val born = if (stay) LONG_AGO else if (solved) t0 + turn else if (how == Did.CLEARED) t0 + min(0.30f, leaveSeconds * 0.35f) else t0
-            a[o + 3] = if (solved) born else LONG_AGO
+            val born = if (stay) LONG_AGO else if (quick) t0 else if (solved) t0 + turn else if (how == Did.CLEARED) t0 + min(0.30f, leaveSeconds * 0.35f) else t0
+            a[o + 3] = if (solved && !quick) born else LONG_AGO
             a[o + 8] = glyph.toFloat(); a[o + 9] = -1f; a[o + 10] = LONG_AGO; a[o + 11] = born
             a[o + 15] = rnd()
         }
@@ -250,6 +257,7 @@ internal class Board {
     private fun rnd(): Float { random = random * 1_103_515_245 + 12_345; return ((random ushr 12) and 0xFFFF) / 65536f }
 
     private fun shift(by: Float) {
+        solvedAt = max(solvedAt - by, LONG_AGO)
         for ((a, n) in arrayOf(now to live, gone to leaving)) for (i in 0 until n) for (k in TIMES) { val o = i * FLOATS + k; if (k == 12 && a[o] == 0f) continue; a[o] = max(a[o] - by, LONG_AGO) }
         dirty = true
     }
@@ -307,6 +315,8 @@ internal class Board {
         private const val DIGIT = 0; private const val COMMA = 1; private const val POINT = 2; private const val MINUS = 3; private const val DOTS = 4
         private const val TAKEN = Long.MIN_VALUE
         private const val LONG_AGO = -1e4f
+        /** Seconds between two results from which on they no longer slam in. */
+        private const val QUICK = 0.30f
         /** Rows beyond the box that are there already, in caps. */
         private const val EDGE = 0.6f
         /** Which of a figure's numbers are times. */

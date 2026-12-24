@@ -15,6 +15,8 @@ internal object Dev {
     @Volatile var passes = false
     @Volatile var time = false
     @Volatile var flashes = false
+    /** With [flashes]: writes down, frame by frame, how bright every field was and what the limit thought (files/dev/flashes.csv). Slow: for the emulator. */
+    @Volatile var trace = false
     /** > 0: every frame is drawn so many times over and waited for: what it costs with the GPU at full speed. */
     @Volatile var bench = 0
     /** Parts of the frame to leave out, to see what each costs (letters, see Renderer). */

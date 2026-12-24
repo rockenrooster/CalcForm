@@ -36,18 +36,27 @@ goes to the background; any key interrupts the writing. `Work.room` refuses a su
 2. **world**: `//@main` and sprites behind the keys, key shadows. HDR, at a scale that adapts to the phone (`SceneScale`: down when
    frames are late, up only when frames were in time *while keys were pressed*; remembered per style).
 3. **frost** (only if a style reads `uFrost`): the world blurred, an eighth of the size.
-4. **glow**: everything once more, a quarter of the size and still HDR (`uRaw`); from it the bloom chain and the flash limit. Every
+4. **clearing**, while there are particles: every figure and sign with a margin, a quarter of the size. Particles are not drawn there, so
+   that signs and figures can be read in the middle of any effect. **halos**: those of the figures, a quarter of the size too.
+5. **glow**: everything once more, a quarter of the size and still HDR (`uRaw`); from it the bloom chain and the flash limit. Every
    other frame while nothing can flash.
-5. **cache**: keys at rest are painted once into a texture (`KeyCache`) and taken from there; painted anew when the tilt changes.
-6. **screen**: world + glow, keys, particles, figures, words, straight into the window's buffer. `lib/final.glsl` finishes every
+6. **cache**: keys at rest are painted once into a texture (`KeyCache`) and taken from there; painted anew when the tilt changes.
+7. **screen**: world + glow, keys, particles, halos, figures, words, straight into the window's buffer. `lib/final.glsl` finishes every
    pixel on the way (exposure, tone, dither); the buffer itself encodes sRGB.
 
-The plan had a full-size HDR stage between 5 and 6 and a final pass over it. On the Moto those two alone cost 7 of 17.6 ms.
+The plan had a full-size HDR stage before the screen and a final pass over it. On the Moto those two alone cost 7 of 17.6 ms.
 
 **Flash limit** (`engine/limit.glsl`): the picture is measured in 4 × 8 fields. A rise by a tenth costs a field one of two tokens, and a
 new one takes a second; without one the light there is held back. The whole picture may only rise so far above its slow average, and
-saturated red counts as bright. So: at most three flashes in any second anywhere, never a white or red screen, whatever a style does.
-`stats on flashes` counts them independently on the finished picture.
+saturated red has books of its own (a number for both would hide a rise of the one behind a fall of the other). So: at most three flashes
+in any second anywhere, never a white or red screen, whatever a style does. The limit only holds if it knows what is seen, so it is told
+exactly: the small copy has a second output with the light the screen would add up (`oLight`), four gains are worked out because bright
+particles pile up beyond white (`engine/meter.glsl`), what was shown one frame ago is measured with the gain it got, and nowhere more is left
+than every neighbouring field allows. `stats on flashes` counts flashes independently on the finished picture; `scripts/flashes.py` writes
+down both sides frame by frame and says how far apart they are (0.01 on average).
+
+**Quick =**: results less than 0.3 s apart exchange their figures at once instead of slamming them in, and the particles of all rings together
+stay as many as two rings have.
 
 **Loader**: its own thread and context. First the *plain* look (the style's colours, sizes and figures, simple paint; 0.3 s on a
 first start), then the style. Program binaries are cached in `cacheDir/gl2`. **A lost GPU**: `Pulse` paints a texel now and then and
@@ -55,16 +64,23 @@ reads it back; when it does not arrive, `SceneThread` starts again with a new co
 
 ## What measuring on the Moto taught
 
-- GPU milliseconds mean nothing below full load: the phone lowers its clocks until a frame just fits. `bench 6` draws every frame six
-  times and waits; that is comparable, until the phone gets warm (then everything is a fifth slower).
+- GPU milliseconds mean nothing by themselves: the phone lowers its clocks until a frame just fits, and again when it gets warm. `bench 5`
+  draws every frame five times, waits, times a piece of work that is always the same next to it, and tells the frame in times of the
+  fastest clock seen: repeatable to 0.05 ms. `scripts/speed.py` does it for every style.
 - A timer query around each pass cuts tiled passes in two and doubles their cost. Leave parts out instead (`skip <letters>`).
 - Reading anything back from the GPU stalls this driver for 12 ms, even through a pixel buffer that has long been filled.
 - 60 % of the render thread is the driver. Each render target costs 0.1 ms before it has painted anything; uniforms and bindings that
   have not changed are not sent (`Uniform`, `Gl.bind`).
 - Every operation on every pixel counts: a full-screen pass with three texture reads and a proper sRGB curve took 4.2 ms. What
   changes slowly over the screen belongs on the knots of a net (`engine/ground.glsl`), what never changes into a bake.
+- A question put to every pixel costs as much as the answer: "is saturation 1?" and its two neighbours took 0.8 ms a frame. What a style
+  never changes is compiled in (`PostSpec.defines`). Dividing whole numbers per pixel (the combo figures) took 0.5 ms on one key.
+- Figures that shrink sample their atlas outside their cell: look it up always and decide afterwards, or the GPU takes the wrong mip.
 - Text takes 6 to 9 ms a line: `Labels` draws it on a thread of its own.
 - A driver compiles for real when a program is first *used*: `Renderer` draws everything once in a style's first frames.
+
+GPU a frame at full clock (scale 0.5), at rest and in the middle of forty quick `=`: Candy 8.3 / 12.5 ms, Supernova 9.4 / 11.9, Frost 11.1 /
+13.8, Comic 9.3 / 14.7; no frame lost while `=` is held.
 
 Measured on the Moto (staging, Candy, scale 0.75): 59.4 to 59.9 fps typing eight keys a second, repeating and scrolling 200, 10,000
 and 1,000,000 digits; about 10 ms of GPU a frame at full speed; a key is drawn pressed 13 to 30 ms after the finger lands and seen after

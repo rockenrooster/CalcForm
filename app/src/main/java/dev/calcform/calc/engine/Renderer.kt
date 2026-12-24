@@ -48,6 +48,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
     private var backFlip = false
     private var backLook: Look? = null
     private val scene = Target("world"); private val small = Target("stage"); private val frozen = Target("frozen")
+    private val calm = Target("clearing"); private val aura = Target("halos")
     private val frostA = Target("frost a"); private val frostB = Target("frost b")
     private val ubos = IntArray(3)
     private var vao = 0
@@ -123,7 +124,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         val layout = state.layout?.takeIf { it.w == w && it.h == h }
         frame.update(dt, w, h, layout?.px ?: density, scale.value, tilt, cur?.pad ?: PLAIN_PAD)
         if (!board.known && frame.fresh.isEmpty()) state.answer?.let { board.show(it, frame.time.toFloat()); labels.show(it) }
-        for (a in frame.fresh) { val n = board.show(a, frame.time.toFloat()); if (n > 0) frame.clearing(n); labels.show(a) }
+        for (a in frame.fresh) { val n = board.show(a, frame.time.toFloat()); if (n > 0) frame.clearing(n, board.block); labels.show(a) }
         if (layout == null) { nothing(w, h); return }
         choose(w, h)
         val look = cur ?: run { nothing(w, h); return }
@@ -145,7 +146,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         if (scale.update(late, gap, budgetNs, dt, busy || look.key.plain || count < 20 || loader.building || Dev.bench > 0, frame.sinceTap < 0.8f)) frame.data[3] = scale.value
 
         if (Dev.time && !Dev.passes) timer.begin(ALL)
-        frame.cached = look.cache && !Dev.labels
+        frame.cached = look.cache && !Dev.labels; frame.equalsLives = look.equalsLives
         val anew = frame.cached && cache.set(look, layout, frame)
         upload()
         shared(look)
@@ -163,9 +164,10 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         if (count < 2) warm(look, h)
         if (Dev.labels) signs(look, h) else { picture(look, w, h, 1f, raw = false); words(h) }
         if (change < 1f && frozen.fbo != 0) wipe() else if (frozen.fbo != 0) frozen.release()
+        if (!Dev.trace) meter.closeTrace()
         if (Dev.stats) {
             timer.end()
-            if (Dev.flashes && !Dev.labels) { if (Dev.passes) timer.begin("meter"); meter.copy.ensure(w / 4, h / 4, if (egl.srgb) Gl.SRGB8 else Gl.RGBA8); meter.copy.bind(); picture(look, w, h, 4f, raw = false); meter.frame(nanos / 1e9, !egl.srgb) }
+            if (Dev.flashes && !Dev.labels) { if (Dev.passes) timer.begin("meter"); meter.copy.ensure(w / 4, h / 4, if (egl.srgb) Gl.SRGB8 else Gl.RGBA8); meter.copy.bind(); picture(look, w, h, 4f, raw = false); meter.frame(nanos / 1e9, !egl.srgb); context.getExternalFilesDir(null)?.let { meter.trace(limiter, it, nanos / 1e9, board.digits) } }
         }
         timer.next()
         fences.add()
@@ -175,9 +177,10 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         if (Dev.stats) { val ms = (System.nanoTime() - began) / 1e6f; if (ms > 12f) Log.i(Gl.TAG, "slow frame %.1f ms:%s".format(java.util.Locale.US, ms, marks)); cpuSum += (android.os.Debug.threadCpuTimeNanos() - cpuBegan) / 1e6f; cpuMost = max(cpuMost, ms); if (nanos > logAt) log(look, nanos) }
     }
 
-    private var benchMs = 0f
-    private var benchAt = 0
-    /** Development: the GPU lowers its clock when a frame is easy, so its time says little. Under full load it does not. */
+    private val benches = FloatArray(9); private var benchAt = 0; private var benchBest = 1e9f
+    private val yardstick = Target("yardstick")
+    /** Development: what a frame costs the GPU. Its clock goes up and down with load and heat, so the time alone says little: a
+     *  piece of work that is always the same is timed next to it, and the frame told in times of the fastest clock seen so far. */
     private fun bench(look: Look, w: Int, h: Int) {
         GLES30.glFinish()
         val t0 = System.nanoTime()
@@ -189,9 +192,15 @@ internal class Renderer(private val context: Context, private val state: SceneSt
             GLES30.glFlush()
         }
         GLES30.glFinish()
-        val ms = (System.nanoTime() - t0) / 1e6f / Dev.bench
-        benchMs = if (benchAt++ % 12 == 0) ms else minOf(benchMs, ms)
-        if (benchAt % 12 == 0) Log.i(Gl.TAG, "bench ${look.key.style} %.2f ms a frame, scale %.2f, without [%s]".format(java.util.Locale.US, benchMs, scale.value, Dev.skip))
+        val t1 = System.nanoTime()
+        yardstick.ensure(512, 512, Gl.RGBA8); yardstick.bind(discard = false)
+        programs.engine("fbm").use()
+        repeat(8) { GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3); GLES30.glFlush() }
+        GLES30.glFinish()
+        val ref = (System.nanoTime() - t1) / 1e6f
+        benchBest = min(benchBest, ref)
+        benches[benchAt++ % benches.size] = (t1 - t0) / 1e6f / Dev.bench * benchBest / ref
+        if (benchAt % benches.size == 0) { benches.sort(); Log.i(Gl.TAG, "bench ${look.key.style} %.2f ms a frame, scale %.2f, without [%s], clock %.2f of %.1f ms".format(java.util.Locale.US, benches[benches.size / 2], scale.value, Dev.skip, benchBest / ref, benchBest)) }
     }
 
     private val marks = StringBuilder(); private var markAt = 0L; private var cpuBegan = 0L
@@ -202,8 +211,8 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         logAt = nanos + 2_000_000_000L
         if (Dev.flashes) meter.report()
         val sum = timer.passes.entries.sumOf { if (it.key == "meter") 0.0 else it.value.toDouble() }
-        Log.i(Gl.TAG, "stats ${look.key.style} %.1f fps, %d of %d late, scale %.2f, cpu %.1f ms (longest frame %.1f), gpu %.1f ms (%s), flashes %d, brightest %.2f, digits %d".format(java.util.Locale.US,
-            1000f / intervalMs, slow, drawn, scale.value, cpuSum / max(1, drawn), cpuMost, sum, if (Dev.passes) timer.passes.entries.joinToString(" ") { "%s %.1f".format(java.util.Locale.US, it.key, it.value) } else "whole", meter.worst, meter.brightest, board.digits))
+        Log.i(Gl.TAG, "stats ${look.key.style} %.1f fps, %d of %d late, scale %.2f, cpu %.1f ms (longest frame %.1f), gpu %.1f ms (%s), flashes %d at %s, brightest %.2f, digits %d".format(java.util.Locale.US,
+            1000f / intervalMs, slow, drawn, scale.value, cpuSum / max(1, drawn), cpuMost, sum, if (Dev.passes) timer.passes.entries.joinToString(" ") { "%s %.1f".format(java.util.Locale.US, it.key, it.value) } else "whole", meter.worst, meter.where, meter.brightest, board.digits))
         drawn = 0; slow = 0; cpuSum = 0f; cpuMost = 0f
     }
 
@@ -232,7 +241,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
     }
 
     private fun choose(w: Int, h: Int) {
-        if (Dev.reload != reloads) { reloads = Dev.reload; Styles.forget(); loader.reload() }
+        if (Dev.reload != reloads) { reloads = Dev.reload; Styles.forget(); programs.forgetSources(); loader.reload() }
         val id = Styles.sure(state.style)
         val key = keyFor(id, w, h)
         val c = cur
@@ -333,21 +342,59 @@ internal class Renderer(private val context: Context, private val state: SceneSt
 
     /** Everything that comes before the screen's own buffer. */
     private fun prepare(look: Look, w: Int, h: Int, dt: Float, anew: Boolean) {
+        thin(dt)
         world(look, w, h)
+        clearing(look, w, h)
+        halos(look, w, h)
         // Glow and the limit look at every frame while anything could flash; while somebody types, or nothing at all happens,
         // every other one will do: it is a third of all there is to say to the driver.
         val quiet = dt > 0f && frame.sinceBoom > 1.5f && frame.sinceClear > 1.5f && frame.sinceParty > 2.5f && frame.charging < 0.01f && change >= 1f && count > 10 && !look.lively
         if (!quiet || count % 2 == 0) { glow(look, w, h, if (quiet) dt * 2f else dt) }
         Gl.bind(Units.BLOOM, bloom.tex)
         Gl.bind(Units.LIMIT, if (limiter.tex == 0) white else limiter.tex)
-        if (frame.cached) {
+        if (frame.cached && 'a' !in Dev.skip) {
             timed("cache")
-            cache.refresh(frame, tilt, anew) { i, x, y ->
+            cache.refresh(frame, anew, look.refresh) { i, x, y ->
                 val p = keyProgram(look.keys, look, raw = false, 0f)
-                p["uWhich"].set(i.toFloat()); p["uAt"].set(x, y); p.px.set(1f)
+                p["uWhich"].set(i.toFloat()); p["uAt"].set(x, y); p.px.set(1f); p["uLinear"].set(1f)
                 over(); GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4); GLES30.glDisable(GLES30.GL_BLEND)
             }
         }
+    }
+
+    /** Around every figure and sign, a quarter of the screen's size: particles keep clear of what has to be read. */
+    private fun clearing(look: Look, w: Int, h: Int) {
+        if ('c' in Dev.skip || look.sprites.none { (it.layer == Layer.STAGE || it.layer == Layer.FRONT) && drawn(it) }) return
+        timed("clearing")
+        calm.ensure(max(2, w / 4), max(2, h / 4), GLES30.GL_R8)
+        calm.clear(0f, 0f, 0f, 0f)
+        GLES30.glBlendEquation(GLES30.GL_MAX)
+        val px = w.toFloat() / calm.w
+        keys(look, px, raw = false, CLEAR); figures(look, h, px, raw = false, CLEAR)
+        GLES30.glDisable(GLES30.GL_BLEND); GLES30.glBlendEquation(GLES30.GL_FUNC_ADD)
+    }
+
+    /** The halos of the figures, unless their style wants them sharp. */
+    private fun halos(look: Look, w: Int, h: Int) {
+        if (look.halo == null || look.crisp || board.cap / frame.data[2] < Loader.HALO_DP || 'h' in Dev.skip) return
+        timed("halos")
+        aura.ensure(max(2, w / 4), max(2, h / 4), if (hdr == Gl.RGBA8) Gl.RGBA8 else Gl.RGBA16F)
+        aura.clear(0f, 0f, 0f, 0f)
+        board.upload(vao); over()
+        figures(look.halo, look, h, w.toFloat() / aura.w, raw = true, 0f, look.haloReach)
+        GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    private fun aura(look: Look, px: Float, raw: Boolean) {
+        val p = programs.engine("aura", look.post.defines)
+        p.use(); p.px.set(px)
+        finish(p, look, raw)
+        // Where there are any: around the number, farther while figures slam in, everywhere above the keys while they leave.
+        val d = frame.data; val dp = d[2]
+        if (frame.sinceClear < look.type.leaving + 0.2f) { val o = Frame.PANEL * 4; p.a.set(d[o], d[o + 1], d[o + 2] + 40f * dp, d[o + 3] + 40f * dp) }
+        else { val m = board.cap * (if (frame.sinceBoom < 0.45f) 1.5f else 0.45f) + 12f * dp; val b = board.block; p.a.set(b[0], b[1], b[2] + m, b[3] + m) }
+        Gl.bind(Units.SRC, aura.tex)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 8 * 6 * 6)
     }
 
     /** The small copy, the glow made from it, and the limit on flashes. */
@@ -355,17 +402,19 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         timed("glow")
         val levels = if (look.key.quality == Quality.LOW) 3 else Bloom.LEVELS
         bloom.begin(look.post, levels)
-        small.ensure(max(2, w / 4), max(2, h / 4), hdr)
+        small.ensure(max(2, w / 4), max(2, h / 4), hdr, hdr)
         small.bind()
         if ('r' !in Dev.skip) picture(look, w, h, w.toFloat() / small.w, raw = true)
         Gl.bind(Units.STAGE, small.tex)
         if ('g' !in Dev.skip) bloom.draw(look.post, small, hdr, levels)
-        Gl.bind(Units.STAGE, small.tex); Gl.bind(Units.BLOOM, bloom.tex)
-        if ('l' !in Dev.skip) limiter.draw(look.post, bloom.norm, dt, if (state.calm) 1f else 2f)
+        Gl.bind(Units.STAGE, small.tex2)
+        if ('l' !in Dev.skip) limiter.draw(dt, if (state.calm) 1f else 2f)
+        Gl.bind(Units.SCENE, scene.tex)
     }
 
     private fun world(look: Look, w: Int, h: Int) {
-        if (look.back != null && look.backEvery > 1 && backLook === look && (count % look.backEvery) != 0) Gl.bind(Units.BACK, backA.tex)
+        if ('y' in Dev.skip) Unit
+        else if (look.back != null && look.backEvery > 1 && backLook === look && (count % look.backEvery) != 0) Gl.bind(Units.BACK, backA.tex)
         else if (look.back != null) {
             timed("back")
             backLook = look
@@ -388,6 +437,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         scene.bind()
         look.main.use()
         look.main.px.set(w.toFloat() / sw)
+        look.main["uGrain"].set(look.post.grain * 2.6f)
         if ('w' !in Dev.skip) GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         sprites(look, Layer.SCENE, w.toFloat() / sw)
         if ('s' !in Dev.skip) look.shadow?.let { p ->
@@ -401,7 +451,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
             GLES30.glDisable(GLES30.GL_BLEND)
         }
         Gl.bind(Units.SCENE, scene.tex)
-        if (look.frost) {
+        if (look.frost && 'z' !in Dev.skip) {
             timed("frost")
             val p = programs.engine("frost"); val fw = max(2, w / 8); val fh = max(2, h / 8)
             frostA.ensure(fw, fh, hdr); frostB.ensure(fw, fh, hdr)
@@ -425,7 +475,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         GLES30.glDisable(GLES30.GL_BLEND)
         val s = look.post
         val bend = if (!raw && frame.ringing && !state.calm && 'n' !in Dev.skip) s.bend else 0f
-        val g = programs.engine("ground")
+        val g = programs.engine("ground", s.defines)
         g.use()
         g.px.set(px)
         finish(g, look, raw)
@@ -437,6 +487,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         g["uNet"].set(cols.toFloat(), rows.toFloat())
         if ('b' !in Dev.skip) GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, cols * rows * 6)
         if ('k' !in Dev.skip) keys(look, px, raw, 0f)
+        Gl.bind(Units.STAGE, if (calm.tex == 0) white else calm.tex)
         sprites(look, Layer.STAGE, px, raw)
         if ('f' !in Dev.skip) figures(look, h, px, raw, 0f)
         sprites(look, Layer.FRONT, px, raw)
@@ -448,7 +499,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
     /** What lib/final needs in every program that paints for the eye. */
     private fun finish(p: Program, look: Look, raw: Boolean) {
         val s = look.post
-        p["uPostA"].set(s.exposure, s.saturation, s.contrast, s.grain)
+        p["uPostA"].set(s.exposure, s.saturation, s.contrast, 0f)
         p["uRaw"].set(if (raw) 1f else 0f)
         p["uShake"].set(if (raw) 0f else frame.shakeX * s.shake, if (raw) 0f else frame.shakeY * s.shake)
     }
@@ -465,9 +516,12 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         val d = look.pad; val px = frame.data[2]
         p.use()
         finish(p, look, raw)
-        if (Dev.on) p["uMask"].set(mask)
+        p["uMask"].set(mask)
         p["uPad"].set(d.margin * px, d.sink * px, d.radius, d.hop)
         p["uPadB"].set(d.wide, d.flat, d.label, 0f)
+        val lit = d.lit * look.post.waveLight
+        p["uWaveLight"].set(wave[0] * lit, wave[1] * lit, wave[2] * lit, look.post.waveWidth)
+        p["uCells"].set(0f, 0f)
         val g = look.labels
         p["uLabelGrid"].set(g.grid[0], g.grid[1], g.grid[2], g.grid[3])
         p["uLabelW"].set(g.widths)
@@ -478,14 +532,21 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         over()
         val p = keyProgram(look.keys, look, raw, mask)
         // For the glow every key is painted as it is, if it gives light; else their finished pictures will do there too.
-        val all = !frame.cached || (raw && look.glowing)
-        p["uWhich"].set(-1f); p["uAt"].set(0f, 0f); p.px.set(px); p["uAll"].set(if (all) 1f else 0f)
-        GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, Frame.KEYS)
+        val all = mask > 0f || !frame.cached || (raw && look.glowing)
+        p["uWhich"].set(-1f); p["uAt"].set(0f, 0f); p["uLinear"].set(0f); p.px.set(px); p["uAll"].set(if (all) 1f else 0f)
+        if ('e' !in Dev.skip) drawKeys(p)
         if (all) return
         val c = keyProgram(look.cached ?: return, look, raw, mask)
         Gl.bind(Units.STAGE, cache.target.tex)
         c["uWhich"].set(-1f); c.px.set(px)
-        GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, Frame.KEYS)
+        if ('q' !in Dev.skip) drawKeys(c)
+    }
+
+    /** One quad a key, or a net of them while light runs over it: the light of a shock ring, or what the limit on flashes leaves (= is as wide as all its fields). */
+    private fun drawKeys(p: Program) {
+        if (!frame.ringing) { GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, Frame.KEYS); return }
+        p["uCells"].set(KEY_COLS.toFloat(), KEY_ROWS.toFloat())
+        GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLES, 0, KEY_COLS * KEY_ROWS * 6, Frame.KEYS)
     }
 
     private fun figures(look: Look, h: Int, px: Float, raw: Boolean, mask: Float) {
@@ -498,7 +559,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
             Gl.bind(Units.ATLAS, look.atlas.tex)
             return
         }
-        if (look.halo != null && mask == 0f && !raw && dp >= Loader.HALO_DP) figures(look.halo, look, h, px, raw, mask, look.haloReach)
+        if (look.halo != null && mask == 0f && dp >= Loader.HALO_DP && 'h' !in Dev.skip) { if (look.crisp) figures(look.halo, look, h, px, raw, mask, look.haloReach) else aura(look, px, raw) }
         figures(look.digits, look, h, px, raw, mask, look.reach)
     }
 
@@ -508,17 +569,17 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         p.px.set(px)
         finish(p, look, raw)
         if (p === look.small) { p["uTiny"].set(tinyInk[0], tinyInk[1], tinyInk[2], 1f); p["uRim"].set(tinyRim[0], tinyRim[1], tinyRim[2], tinyRim[3]) }
-        if (Dev.on) p["uMask"].set(mask)
+        p["uMask"].set(mask)
         p["uGrid"].set(g.grid[0], g.grid[1], g.grid[2], g.grid[3])
         p["uWidths"].set(g.widths)
         p["uType"].set(t.slant, GlyphAtlas.PAD, t.seconds, t.slam)
         p["uJag"].set(t.jag)
-        p["uReach"].set(min(reach, GlyphAtlas.PAD))
+        p["uReach"].set(if (mask == CLEAR) GlyphAtlas.PAD else min(reach, GlyphAtlas.PAD))
         // Leaving figures go wherever they like; those that stay fade where a long number has been scrolled out of its box.
         val cut = t.pieces
         p["uEdge"].set(0f, 0f, 0f, 0f)
         p["uPieces"].set(cut?.get(0)?.toFloat() ?: 0f, cut?.get(1)?.toFloat() ?: 0f)
-        board.draw(true, if (cut == null) 0 else cut[0] * cut[1], vao)
+        if (mask != CLEAR) board.draw(true, if (cut == null) 0 else cut[0] * cut[1], vao)
         val b = state.layout?.number
         if (b != null && board.scrollMost > 0.0) {
             val e = board.cap * 1.3f
@@ -545,21 +606,29 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         GLES30.glDisable(GLES30.GL_BLEND)
     }
 
-        private fun sprites(look: Look, layer: Layer, px: Float, raw: Boolean = true) {
+    /** How many of the particles of = are drawn: when it is pressed quickly there are as many as two rings have, not eight times
+     *  as many. Fewer at once, and more again only when all is quiet: none appears in mid-air. */
+    private var share = 1f
+    private fun thin(dt: Float) {
+        val rings = frame.underWay
+        share = if (rings == 0) 1f else min(share, max(share - dt * 6f, (2.6f / rings).coerceIn(0.35f, 1f)))
+    }
+
+    /** Whether particles are to be seen just now. In a style's first frames all are drawn once, though there is nothing to see
+     *  of them: the driver gets to know a program when it is first used, and that takes longer than a frame. */
+    private fun drawn(s: Sprites): Boolean = count <= 2 || when (s.on) {
+        On.ALWAYS -> true
+        On.BOOM -> frame.sinceBoom < s.life || frame.ringing
+        On.CLEAR -> frame.sinceClear < s.life
+        On.PARTY -> frame.sinceParty < s.life
+        On.TAP -> frame.sinceTap < s.life
+        On.CHARGE -> frame.charging > 0.01f
+    }
+
+    private fun sprites(look: Look, layer: Layer, px: Float, raw: Boolean = true) {
         if ('x' in Dev.skip) return
         for (s in look.sprites) {
-            if (s.layer != layer) continue
-            val on = when (s.on) {
-                On.ALWAYS -> true
-                On.BOOM -> frame.sinceBoom < s.life || frame.ringing
-                On.CLEAR -> frame.sinceClear < s.life
-                On.PARTY -> frame.sinceParty < s.life
-                On.TAP -> frame.sinceTap < s.life
-                On.CHARGE -> frame.charging > 0.01f
-            }
-            // In a style's first frames everything is drawn once, though there is nothing to see of it: the driver gets to know a
-            // program when it is first used, and that takes longer than a frame.
-            if (!on && count > 2) continue
+            if (s.layer != layer || !drawn(s)) continue
             val p = s.program
             p.use()
             p.px.set(px)
@@ -573,7 +642,8 @@ internal class Renderer(private val context: Context, private val state: SceneSt
                     else -> GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
                 }
             }
-            if (s.verts == 4) GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, s.count) else GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLES, 0, s.verts, s.count)
+            val n = if (s.on == On.BOOM && !s.fixed) max(8, (s.count * share).toInt()).coerceAtMost(s.count) else s.count
+            if (s.verts == 4) GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, n) else GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLES, 0, s.verts, n)
             GLES30.glDisable(GLES30.GL_BLEND)
         }
     }
@@ -611,12 +681,16 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         cur?.takeIf { it.key.plain }?.release()
         cur = null
         cache.release(); board.release(); labels.release(); bloom.release(); limiter.release(); meter.release(); pulse.release()
-        for (t in arrayOf(backA, backB, scene, small, frozen, frostA, frostB)) t.release()
+        for (t in arrayOf(backA, backB, scene, small, calm, aura, frozen, frostA, frostB, yardstick)) t.release()
     }
 
     private companion object {
         const val KEEP = 3
+        /** For uMask (lib/final.glsl). */
+        const val CLEAR = 2f
         const val ALL = "all"
+        /** Cells of a key's net: = is four keys wide, and for it they are as fine as they have to be. */
+        const val KEY_COLS = 12; const val KEY_ROWS = 5
         val BACKBUFFER = intArrayOf(GLES30.GL_COLOR)
         val PLAIN_PAD = PadSpec(null)
         /** Largest scale of the world and shorter side per quality. */

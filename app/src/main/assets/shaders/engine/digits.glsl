@@ -44,9 +44,6 @@ void main() {
     vQ = p; vS = P; vUv = (vec2(int(g) % 5, int(g) / 5) + (p + vec2(uWidths[int(g)], 1.0) * 0.5 + uType.y) / uGrid.zw) / uGrid.xy;
     vG = vec4(g, aGlyph.y, sat((now - aGlyph.z) / uType.z), cap * grow.y);
     vL = vec4(born, gone, 1.0 - sat((now - max(aGlyph.z, aGlyph.w)) / 0.6), aGone.w);
-#ifdef HALO
-    fade *= smoothstep(uType.z, uType.z + 0.12, now - aGlyph.z);
-#endif
     vN = vec4(aGone.y, aGone.z, fade, limitAt(at));
     // Figures far smaller than usual are not worth their quads; those above or below the box fade out in the fragment shader.
     gl_Position = fade < 0.004 || cap < 1.0 ? GONE : place(P);
@@ -65,14 +62,16 @@ uniform vec4 uRim;             // their edge, w its strength
 #endif
 vec4 glyphAt(int g, vec2 p) {  // caps, p from the figure's centre
     vec2 q = (p + vec2(uWidths[g], 1.0) * 0.5 + uType.y) / uGrid.zw;
-    if (q.x <= 0.006 || q.y <= 0.006 || q.x >= 0.994 || q.y >= 0.994) return vec4(uType.y, 0.0, 0.0, 0.0);
-    return texture(uAtlas, (vec2(g % 5, g / 5) + q) / uGrid.xy);
+    // Outside its cell a figure is as far away as the cell and the way there. (Always looked up, so that the GPU knows how large.)
+    vec2 far = max(max(0.02 - q, q - 0.98), 0.0) * uGrid.zw; vec4 t = texture(uAtlas, (vec2(g % 5, g / 5) + clamp(q, 0.02, 0.98)) / uGrid.xy);
+    return far.x + far.y > 0.0 ? vec4(uType.y + length(far), 0.0, 0.0, 0.0) : t;
 }
 #ifdef SMALL
 // Hundreds of figures a few millimetres high: nobody sees more of their material than its colours, and it would cost too much.
 void main() {
     vec2 p = vQ; float a = vN.z, cap = vG.w; mediump float d = texture(uAtlas, vUv).x;
     if (vG.z < 1.0) d = change(int(vG.x + 0.5), int(vG.y + 0.5), p, vG.z, a).x;
+    if (uMask > 1.5) { o = vec4(clearing(d, 1.0) * a); return; }
     if (d > 0.16) discard;
     if (vL.y >= 0.0) a *= 1.0 - smoothstep(0.15, 0.9, vL.y);
     if (uEdge.w > 0.0) a *= smoothstep(uEdge.x, uEdge.y, vS.y) * smoothstep(uEdge.w, uEdge.z, vS.y);
@@ -91,6 +90,7 @@ void main() {
     k.p = p * k.cap; k.d = g.x * k.cap; k.u = fract(g.y); k.v = g.z;
     if (uEdge.w > 0.0) a *= smoothstep(uEdge.x, uEdge.y, vS.y) * smoothstep(uEdge.w, uEdge.z, vS.y);
     if (a < 0.004) discard;
+    if (uMask > 1.5) { o = vec4(clearing(k.d, k.cap) * a); return; }
 #ifdef DEV
     if (uMask > 0.5) { o = vec4(vec3(1.0), 1.0) * fill(k.d) * a; return; }
 #endif

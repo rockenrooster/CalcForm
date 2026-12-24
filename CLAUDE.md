@@ -19,7 +19,9 @@ The build plan is `PLAN.md` (until the first release); how things work: `docs/AR
   (`mute on` first on a phone; `fx equals 0.3` freezes an effect; `stats on` logs fps, scale, GPU time and flashes;
   `room 1.23 1.3` lays out as on a small phone with large type; `reload` after pushing shaders to `files/dev`).
 - Pictures: `T=<serial> python scripts\snap.py <name> 'style CANDY; keys 12*3= @1' 'tap 540 1200 @1'` makes a contact sheet.
-- Contrast: `python scripts\contrast.py` measures digits (7:1) and key labels (4.5:1) in every style.
+- Styles: `docs/STYLES.md` is the reference. `python scripts\sheet.py <style ...> --push` photographs one in eight moments without a build.
+- Contrast: `python scripts\contrast.py` measures digits (7:1) and key labels (4.5:1) in every style; aim for 8 and 5 on the emulator, a
+  phone shows a little less. Flashes: `python scripts\flashes.py` (emulator). Speed: `python scripts\speed.py --phone <serial>`.
 - Sounds: `CF_AUDIO_DIR=<dir>` with the unit tests writes WAV files, `scripts/listen.py` draws them.
 
 ## Rules
