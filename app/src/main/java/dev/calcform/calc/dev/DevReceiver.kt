@@ -12,6 +12,7 @@ import dev.calcform.calc.core.Desk
 import dev.calcform.calc.core.Quality
 import dev.calcform.calc.core.SettingsStore
 import dev.calcform.calc.core.StyleId
+import dev.calcform.calc.core.Words
 import dev.calcform.calc.engine.Dev
 import dev.calcform.calc.math.Big
 import dev.calcform.calc.math.Key
@@ -19,6 +20,9 @@ import dev.calcform.calc.math.Num
 import dev.calcform.calc.ui.Panel
 import dev.calcform.calc.ui.Stage
 import dev.calcform.calc.ui.StageView
+import dev.calcform.calc.update.Release
+import dev.calcform.calc.update.UpdateState
+import dev.calcform.calc.update.Updates
 import java.lang.ref.WeakReference
 import java.util.Random
 
@@ -28,12 +32,12 @@ import java.util.Random
  * Commands, one after the other: style <name>, keys <0-9 . + - * / = C(lear) <(back) n(egative) % s(quare)>, speed <ms between keys>,
  * number <how many digits>, fx equals|clear|party <s> (presses = or AC and stops the clock so long after), fx off, labels on|off (only
  * figures and signs, white on black), stats on [flashes] [trace] [time|passes]|off (flashes: counts them; trace: and writes them down frame by frame, scripts/flashes.py; passes: GPU time of each, but that slows
- * everything down), scale <0..1, 0 = adaptive>, quality <name>, calm on|off, reload, mute on|off (kept), hush on|off
+ * everything down), scale <0..1, 0 = adaptive>, quality <name>, calm on|off, awake on|off (keep the screen on), reload, mute on|off (kept), hush on|off
  * (while mute: the mixer runs all the same, and puts out silence), sound (logs how it is doing),
- * open GALLERY|SETTINGS|NONE, room <zoom> [font] (as on a phone that much smaller, with that much larger type), turn land|port|free,
+ * open GALLERY|SETTINGS|NONE, big on|off, update available|downloading|ready|failed|off (only the look of it), room <zoom> [font] (as on a phone that much smaller, with that much larger type), turn land|port|free,
  * bench <n> (draws every frame n times over and logs what one costs with the GPU at full speed), skip <letters> (leaves out: w world, s shadows,
  * b ground, k keys, f figures, x particles, g glow, l flash limit, r the small copy, n the net that bends, p everything on the screen, t words), tilt <x> <y>|off, scroll <0..1>,
- * where (logs the places of number and keys, for scripts/contrast.py), wait <ms> (before what follows).
+ * plain on|off (without the engine, from the next start on), shown (logs which style is on screen: it takes a moment to load), say (logs the number, how many digits it has, and whether a sum is running), where (logs the places of number and keys, for scripts/contrast.py), wait <ms> (before what follows).
  */
 class DevReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -68,14 +72,21 @@ class DevReceiver : BroadcastReceiver() {
             "labels" -> Dev.labels = on
             "where" -> s?.layout?.let { l -> fun b(b: dev.calcform.calc.core.Box) = "%.0f,%.0f,%.0f,%.0f".format(java.util.Locale.US, b.left, b.top, b.right, b.bottom)
                 Log.i("CalcForm", "where number=${b(l.number)} " + Key.entries.joinToString(" ") { "$it=${b(l.cells[it.ordinal])}" }) }
+            "shown" -> Log.i("CalcForm", "shown ${s?.scene?.shown}")
+            "say" -> Log.i("CalcForm", "says ${Desk.answer.value?.sheet?.shown?.let { "${Words.brief(it)} (${it.count})" }}, ${if (Desk.worker.since != 0L) "busy" else "idle"}")
             "stats" -> { Dev.stats = on; Dev.passes = "passes" in a; Dev.time = "time" in a || Dev.passes; Dev.flashes = "flashes" in a; Dev.trace = "trace" in a }
             "scale" -> Dev.scale = f(1)
             "quality" -> Quality.entries.firstOrNull { it.name.equals(a.getOrNull(1), true) }?.let { q -> SettingsStore.update { it.copy(quality = q) } }
             "calm" -> SettingsStore.update { it.copy(calm = on) }
+            "awake" -> SettingsStore.update { it.copy(keepScreenOn = on) }
             "reload" -> { dev.calcform.calc.styles.Styles.forget(); Dev.reload++ }
             "mute" -> { Tools.mute(context, on); Tools.hush = false }
             "hush" -> Tools.hush = on
+            "plain" -> Tools.plain(context, on)
             "sound" -> Log.i("CalcForm", "sound: ${dev.calcform.calc.audio.Sound.report()}; vibration: ${dev.calcform.calc.haptics.Haptics.abilities}")
+            "big" -> s?.grow(on)
+            "update" -> Release(999, "Build 999", "- **New style**: a volcano on the moon\n- `=` can now be held down to repeat, and it gets faster and faster\n- Long numbers open twice as fast", "", "", 2_900_000L, null).let { r ->
+                Updates.act(context, when (a.getOrNull(1)) { "available" -> UpdateState.Available(r); "downloading" -> UpdateState.Downloading(r, 0.42f); "ready" -> UpdateState.Ready(r, java.io.File("none")); "failed" -> UpdateState.Failed(r, "the checksum does not match"); else -> null }) }
             "open" -> Panel.entries.firstOrNull { it.name.equals(a.getOrNull(1), true) }?.let { s?.open(it) }
             "room" -> { Tools.zoom = f(1).coerceIn(0.5f, 2f); Tools.font = if (a.size > 2) f(2) else 1f; view?.get()?.place() }
             "turn" -> activity?.get()?.requestedOrientation = when (a.getOrNull(1)) { "land" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE; "port" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }

@@ -41,7 +41,7 @@ fun PlainCalculator(stage: Stage, l: Layout) {
         drawRect(Color(s.base))
         val gap = 4f * l.px
         for (k in Key.entries) {
-            val c = l.cells[k.ordinal]
+            val c = l.cells[k.ordinal]; if (c.w <= 0f) continue
             val fill = when { k == Key.EQUALS -> Color(s.accent); k.isDigit || k == Key.DOT || k == Key.SIGN -> Color(s.ink).copy(alpha = 0.12f); else -> Color(s.ink).copy(alpha = 0.22f) }
             drawRoundRect(if (down[k] == true) Color(s.ink).copy(alpha = 0.45f) else fill, Offset(c.left + gap, c.top + gap), Size(c.w - 2 * gap, c.h - 2 * gap), CornerRadius(c.h * 0.22f))
         }
@@ -50,7 +50,7 @@ fun PlainCalculator(stage: Stage, l: Layout) {
             paint.typeface = Typeface.create(Typeface.create("sans-serif-medium", Typeface.NORMAL), 600, false)
             paint.textAlign = Paint.Align.CENTER
             for (k in Key.entries) {
-                val c = l.cells[k.ordinal]; paint.textSize = c.h * 0.44f; paint.color = (if (k == Key.EQUALS) s.onAccent else s.ink).toInt()
+                val c = l.cells[k.ordinal]; if (c.w <= 0f) continue; paint.textSize = c.h * 0.44f; paint.color = (if (k == Key.EQUALS) s.onAccent else s.ink).toInt()
                 val t = when (k) { Key.DOT -> "."; Key.SIGN -> "±"; Key.PERCENT -> "%"; Key.SQUARE -> "x²"; Key.EQUALS -> "="; Key.CLEAR -> "AC"; Key.BACK -> "⌫"; else -> if (k.isDigit) k.ordinal.toString() else Words.sign(k) }
                 n.drawText(t, c.cx, c.cy - (paint.ascent() + paint.descent()) / 2, paint)
             }

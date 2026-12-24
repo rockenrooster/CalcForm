@@ -16,11 +16,28 @@ update/    the in-app updater            dev/      remote control for debug and 
 ## From finger to pixel
 
 `MainActivity.dispatchTouchEvent` hands every touch to `Fingers` before anything else in the window sees it. A key acts when the
-finger lands: `SceneEvent.Down` to the render thread, the key to `Desk.worker`. The worker calculates on its own thread (three
-presses may wait, AC ends a running sum), and its `Answer` goes straight back to the render thread. Nothing waits for anything else.
+finger lands: `SceneEvent.Down` to the render thread, the key to `Desk.worker`. The worker calculates on its own thread, and its `Answer`
+goes straight back to the render thread. Nothing waits for anything else. Behind a sum that has been running for a quarter of a second
+three presses may wait, more are refused with a shake of the head; AC ends it. Before that every key is taken, however many wait: the
+phone may just be busy, and a digit lost without a word is a wrong answer.
 
 `Worker` keeps the number in `files/number` (binary, `Calculator.save`) when nobody has pressed a key for 0.6 s and when the app
 goes to the background; any key interrupts the writing. `Work.room` refuses a sum before it takes the memory other threads need.
+
+## The interface
+
+Compose *foundation* over the engine's surface, drawn only when something in it moves (`dumpsys gfxinfo` at rest: no frames).
+
+- `Stage` holds what is open; `StageView` measures and hands `Layout` to both sides. The layout and the surface change size at different
+  moments when the phone is turned: a layout counts from the first frame that has its size (`Frame.place`).
+- `Ui` = the colours and lettering of the style on screen, read while drawing, so a change of style recolours everything without composing
+  it again. They come from the `//@style` line; `StyleTest` keeps them readable (words 7:1, small words and buttons 4.5:1).
+- `Kit` = the controls (plates with a lip that a press takes away), `Sheets` = the sheet that rises from below or comes in from the right,
+  `Gallery` (pictures: `scripts/thumbs.py`, taken from the app), `SettingsSheet`, `UpdateUi`.
+- `Layout.big`: only the number and `=`. The other keys keep their place in the arrays, without a size.
+- The number is swiped sideways for the next style and up and down when it is too long for its box.
+- Never set a window flag while the app runs: Android 11 then forgets how the hidden bars are to behave, shows them at the next touch and
+  swallows it. The screen is kept on with `View.keepScreenOn`.
 
 ## Numbers
 

@@ -166,11 +166,12 @@ internal class Frame(val state: SceneState) {
 
     /** Where the keys are with the spacing of [pad]: also right after another style has taken over, before its keys are painted. */
     fun place(pad: PadSpec) {
-        val l = state.layout ?: return
+        // The interface and the surface do not get a new size in the same moment: a layout counts from the first frame of its size.
+        val l = state.layout?.takeIf { it.w == w.toInt() && it.h == h.toInt() } ?: return
         if (l === layout && gap == pad.gap) return
         layout = l; gap = pad.gap
         val g = pad.gap * l.px * 0.5f
-        for ((i, c) in l.cells.withIndex()) put(KEY_BOX + i, c.cx, h - c.cy, c.w * 0.5f - g, c.h * 0.5f - g)
+        for ((i, c) in l.cells.withIndex()) put(KEY_BOX + i, c.cx, h - c.cy, max(0f, c.w * 0.5f - g), max(0f, c.h * 0.5f - g))
         put(BOX, l.number.cx, h - l.number.cy, l.number.w * 0.5f, l.number.h * 0.5f)
         put(PANEL, l.panel.cx, h - l.panel.cy, l.panel.w * 0.5f, l.panel.h * 0.5f)
     }

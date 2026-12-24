@@ -36,6 +36,8 @@ class Layout(
     val number: Box,
     /** The number in words and something about it. */
     val note: Box,
+    /** Only the number and = . The other keys have no size and lie in the middle of = . */
+    val big: Boolean = false,
 ) {
     fun keyAt(x: Float, y: Float): Key? { for (i in cells.indices) if (cells[i].has(x, y)) return Key.entries[i]; return null }
     val pad: Box get() = Box(cells.minOf { it.left }, cells.minOf { it.top }, cells.maxOf { it.right }, cells.maxOf { it.bottom })
@@ -51,13 +53,13 @@ class Layout(
         private const val EQUALS = 1.14f
 
         /** [l] [t] [r] [b]: what cutouts and system bars take away at the edges, px. [type]: how much larger the user wants text. */
-        fun of(w: Int, h: Int, px: Float, l: Float = 0f, t: Float = 0f, r: Float = 0f, b: Float = 0f, type: Float = 1f): Layout {
+        fun of(w: Int, h: Int, px: Float, l: Float = 0f, t: Float = 0f, r: Float = 0f, b: Float = 0f, type: Float = 1f, big: Boolean = false): Layout {
             fun dp(x: Float) = x * px
             val edge = dp(7f)
             val x0 = l + edge; val x1 = w - r - edge; val y0 = t; val y1 = h - b - edge
             val iw = x1 - x0; val ih = y1 - y0
             val wide = w > h || min(w, h) / px >= 600f
-            val beside = iw > ih * 1.1f
+            val beside = iw > ih * 1.1f && !big
             val cells = arrayOfNulls<Box>(Key.entries.size)
             // Short windows have little room for anything but the keys and the number.
             val low = ih / px < 560f && !beside
@@ -66,7 +68,11 @@ class Layout(
             val lineH = dp(if (low) 22f else 30f) * words; val noteH = dp(if (low) 21f else 46f) * words
             val textL: Float; val textR: Float; val textB: Float
 
-            if (!wide) {
+            if (big) {
+                val e = Box(x0, y1 - (ih * 0.17f).coerceIn(dp(64f), dp(132f)), x1, y1)
+                for (k in Key.entries) cells[k.ordinal] = if (k == Key.EQUALS) e else Box(e.cx, e.cy, e.cx, e.cy)
+                textL = x0; textR = x1; textB = e.top
+            } else if (!wide) {
                 val cw = iw / 4
                 // The keys take what their width asks for, but leave the number at least four tenths of the height.
                 val ch = min(cw * 0.80f, ih * 0.585f / (5 + EQUALS))
@@ -89,7 +95,7 @@ class Layout(
             val bar = Box(textL + side * 0.4f, y0 + dp(3f), textR - side * 0.4f, y0 + dp(3f) + barH)
             val line = Box(textL + side, bar.bottom + dp(2f), textR - side, bar.bottom + dp(2f) + lineH)
             val note = Box(textL + side, textB - dp(7f) - noteH, textR - side, textB - dp(7f))
-            return Layout(w, h, px, wide, Array(cells.size) { cells[it]!! }, panel, bar, line, Box(textL + side, line.bottom + dp(4f), textR - side, note.top - dp(4f)), note)
+            return Layout(w, h, px, wide, Array(cells.size) { cells[it]!! }, panel, bar, line, Box(textL + side, line.bottom + dp(4f), textR - side, note.top - dp(4f)), note, big)
         }
     }
 }

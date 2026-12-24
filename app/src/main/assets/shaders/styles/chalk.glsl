@@ -19,7 +19,7 @@ float ln(vec2 p, vec2 a, vec2 b) { return sdSeg(p, a, b); }
 float ring_(vec2 p, vec2 c, float r) { return abs(length(p - c) - r); }
 float arc(vec2 p, vec2 c, float r, float a0, float a1) { vec2 q = p - c; float a = atan(q.y, q.x); float m = 0.5 * (a0 + a1), h = 0.5 * (a1 - a0), d = abs(mod(a - m + PI, TAU) - PI); return d < h ? abs(length(q) - r) : min(length(q - r * vec2(cos(a0), sin(a0))), length(q - r * vec2(cos(a1), sin(a1)))); }
 void main() {
-    vec2 P = ((bakeUv() - 0.5) / 0.97 + 0.5) * uOut.xy, g = ground(), p = (P - g) / unitPx(); float U = unitPx(), H = (uOut.y - g.y) / U; p += (vec2(gnoise(p * 9.0), gnoise(p * 9.0 + 5.0))) * 0.0035; vec4 d = vec4(9.0); float y0 = H * 0.86, y1 = 0.17;
+    vec2 P = ((bakeUv() - 0.5) / 0.97 + 0.5) * uOut.xy, g = ground(), p = (P - g) / unitPx(); float U = unitPx(), H = (uOut.y - g.y) / U; p += (vec2(gnoise(p * 9.0), gnoise(p * 9.0 + 5.0))) * 0.0035; vec4 d = vec4(9.0); float y0 = H * 0.80, y1 = 0.37;
     // A rocket, upper left.
     vec2 q = rot(0.45) * (p - vec2(-0.76, y0 - 0.10)); vec2 m = vec2(abs(q.x), q.y); d.r = min(d.r, min(arc(m, vec2(-0.115, 0.0), 0.165, -0.05, 0.80), min(ln(q, vec2(-0.05, -0.035), vec2(0.05, -0.035)), ring_(q, vec2(0.0, 0.040), 0.020)))); d.r = min(d.r, min(ln(m, vec2(0.050, 0.0), vec2(0.090, -0.050)), ln(m, vec2(0.090, -0.050), vec2(0.045, -0.035)))); d.g = min(d.g, min(ln(m, vec2(0.0, -0.055), vec2(0.0, -0.115)), ln(m, vec2(0.024, -0.055), vec2(0.030, -0.090))));
     // Planet and stars.

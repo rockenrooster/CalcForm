@@ -22,6 +22,10 @@ The build plan is `PLAN.md` (until the first release); how things work: `docs/AR
 - Styles: `docs/STYLES.md` is the reference. `python scripts\sheet.py <style ...> --push` photographs one in eight moments without a build.
 - Contrast: `python scripts\contrast.py` measures digits (7:1) and key labels (4.5:1) in every style; aim for 8 and 5 on the emulator, a
   phone shows a little less. Flashes: `python scripts\flashes.py` (emulator). Speed: `python scripts\speed.py --phone <serial>`.
+- Layouts: `python scripts\room.py land|tablet|tabletland|small|big|pixel` photographs every style on another screen (emulator).
+  `plain on` and a restart show the calculator without OpenGL ES 3; `update available|downloading|ready|failed` the updater's face.
+- Last look on the phone: `python scripts\soak.py --phone <serial>` (a minute a style, with checks), `soak.py <style> --heat 10`.
+- Gallery and README pictures: `python scripts\thumbs.py [style ...]`, `thumbs.py --readme`. New scripts use `scripts\app.py`.
 - Sounds: `CF_AUDIO_DIR=<dir>` with the unit tests writes WAV files, `scripts/listen.py` draws them.
 
 ## Rules
@@ -36,6 +40,7 @@ The build plan is `PLAN.md` (until the first release); how things work: `docs/AR
 - No downloaded assets, no brand names, logos or look-alike characters: stroke glyphs, synthesised audio, shader imagery.
 - Zero per-frame allocations in the GL loop and the audio threads.
 - Raise `CueBank.VERSION` when any cue sounds different.
+- Never set a window flag or attribute while the app runs: Android 11 (the Moto) then swallows the next touch (`docs/ARCHITECTURE.md`).
 - No endless animations in the Compose interface (they keep all of it drawing); check with `dumpsys gfxinfo`.
 - Shut the emulator down when not testing.
 

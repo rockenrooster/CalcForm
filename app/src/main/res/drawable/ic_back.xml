@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon, background: a burst of light, as behind every = . -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="54" android:centerY="56" android:gradientRadius="74" android:startColor="#FFFF6FB8" android:centerColor="#FF8A35E6" android:endColor="#FF26104F" /></aapt:attr>
+    </path>
+    <path android:fillColor="#38FFFFFF" android:pathData="M54,56 L43.9,-33.4 L64.1,-33.4 z M54,56 L83.7,-28.9 L101.9,-20.2 z M54,56 L117.6,-7.6 L130.2,8.1 z M54,56 L138.9,26.3 L143.4,45.9 z M54,56 L143.4,66.1 L138.9,85.7 z M54,56 L130.2,103.9 L117.6,119.6 z M54,56 L101.9,132.2 L83.7,140.9 z M54,56 L64.1,145.4 L43.9,145.4 z M54,56 L24.3,140.9 L6.1,132.2 z M54,56 L-9.6,119.6 L-22.2,103.9 z M54,56 L-30.9,85.7 L-35.4,66.1 z M54,56 L-35.4,45.9 L-30.9,26.3 z M54,56 L-22.2,8.1 L-9.6,-7.6 z M54,56 L6.1,-20.2 L24.3,-28.9 z" />
+</vector>

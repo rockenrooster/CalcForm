@@ -109,7 +109,7 @@ internal class Sprites(val name: String, val program: Program, val count: Int, v
     val fixed: Boolean)
 
 /** Which build of a style: rebuilt when any of these changes. */
-internal data class LookKey(val style: StyleId, val quality: Quality, val w: Int, val h: Int, val revision: Int, val plain: Boolean = false)
+internal data class LookKey(val style: StyleId, val quality: Quality, val w: Int, val h: Int, val revision: Int, val plain: Boolean = false, val big: Boolean = false)
 
 /** A style ready to draw: programs, bakes, figures. Made by the [Loader], used by the render thread. */
 internal class Look(

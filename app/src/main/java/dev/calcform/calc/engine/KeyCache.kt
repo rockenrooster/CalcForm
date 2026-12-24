@@ -53,6 +53,7 @@ internal class KeyCache {
         val from = turn
         for (n in 0 until Frame.KEYS) {
             val i = (from + n) % Frame.KEYS
+            if (f.data[(Frame.KEY_BOX + i) * 4 + 2] < 1f) continue                // not there (Layout.big)
             if (!stale[i] && !always && abs(tx - tiltX[i]) < 0.03f && abs(ty - tiltY[i]) < 0.03f) continue
             if (!bound) { target.bind(discard = false); GLES30.glEnable(GLES30.GL_SCISSOR_TEST); bound = true }
             val c = (Frame.CELL + i) * 4; val b = (Frame.KEY_BOX + i) * 4

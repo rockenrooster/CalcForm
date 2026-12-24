@@ -1,5 +1,5 @@
 // Paper. A pop-up book: hills, trees and houses of card, one sheet behind the other. = makes the whole page fold up anew.
-//@style name="Paper" tagline="A pop-up book of numbers" light=1 base=#F3E7D3 accent=#E4573D ink=#2A2320 dim=#5A4A40 halo=#F2FBF4E6 panel=#FBF3E4 edge=#402A2320 onaccent=#FFFFFF font=serif weight=600 tracking=0.01
+//@style name="Paper" tagline="A pop-up book of numbers" light=1 base=#F3E7D3 accent=#BF3F2B ink=#2A2320 dim=#5A4A40 halo=#F2FBF4E6 panel=#FBF3E4 edge=#402A2320 onaccent=#FFFFFF font=serif weight=600 tracking=0.01
 //@type set=didone pen=0.220 thin=0.125 track=0.10 change=flip seconds=0.30 leave=own leaving=1.30 slam=0.9 tiny=#2A2320 rim=#FBF4E6
 //@pad shape=round radius=0.30 gap=9 margin=4 sink=4 wide=-0.01 flat=-0.02 spring=30 damping=0.42 label=0.42 pen=0.175 thin=0.10 set=didone hop=1.5 lit=0 shadow=0.50 blur=8 drop=7
 //@post exposure=1.0 bloom=0.05 threshold=1.6 knee=0.4 radius=0.4 vignette=0.12 grain=0.004 shake=4 bend=0.014

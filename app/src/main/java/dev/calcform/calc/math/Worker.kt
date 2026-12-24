@@ -56,10 +56,13 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
 
     fun start() = apply { thread.start() }
 
-    /** False: enough presses are waiting already (a long sum is running), this one is not taken. AC always is, and ends that sum. */
+    /**
+     * False: a long sum is running and enough presses are waiting behind it, this one is not taken. AC always is, and ends that sum.
+     * Keys that wait only because the phone is busy with something else are all taken: a lost digit would be a wrong answer.
+     */
     fun press(k: Key): Boolean = synchronized(lock) {
         if (k == Key.CLEAR) { waiting.clear(); if (since != 0L) Work.stop = true }
-        else if (waiting.size >= MOST) return false
+        else if (waiting.size >= MOST && since != 0L && System.nanoTime() - since > LONG) return false
         waiting.addLast(k)
         lock.notifyAll()
         true
@@ -143,6 +146,8 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
     companion object {
         /** Presses that may wait behind a long sum. */
         const val MOST = 3
+        /** What has been running for so long is a long sum. */
+        const val LONG = 250_000_000L
         /** So long after the last key the number is saved. */
         private const val IDLE = 600_000_000L
     }

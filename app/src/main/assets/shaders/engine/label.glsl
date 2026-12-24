@@ -16,7 +16,9 @@ in vec2 vUv;
 layout(location = 0) out vec4 o;
 void main() {
     float a = texture(uSrc, vUv).r * uB.a;
-    float h = (textureLod(uSrc, vUv, 2.0).r * 0.5 + textureLod(uSrc, vUv, 3.0).r * 0.9 + textureLod(uSrc, vUv, 4.0).r * 0.8) * uC.a * uB.a;
-    h = min(h, 1.0) * (1.0 - a);
+    // Thin letters throw a halo as dense as bold ones: it fills up quickly. It ends before the picture of the words does.
+    vec2 px = vec2(textureSize(uSrc, 0)), e = clamp(min(vUv, 1.0 - vUv) * px / (vec2(0.36, 0.20) * px.y), 0.0, 1.0); e *= e * (3.0 - 2.0 * e);
+    float h = textureLod(uSrc, vUv, 2.0).r * 0.9 + textureLod(uSrc, vUv, 3.0).r * 1.5 + textureLod(uSrc, vUv, 4.0).r * 1.6 + textureLod(uSrc, vUv, 5.0).r * 0.8;
+    h = min((1.0 - exp(-h * 1.9)) * e.x * e.y * uC.a, 1.0) * uB.a * (1.0 - a);
     o = vec4(uB.rgb * a + uC.rgb * h, a + h);
 }

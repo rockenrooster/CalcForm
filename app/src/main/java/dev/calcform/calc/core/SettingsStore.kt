@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.asStateFlow
 /** What can be chosen. Volumes and strengths 0..1. */
 data class Settings(
     val style: StyleId = StyleId.CANDY,
-    val favourites: Set<StyleId> = emptySet(),
     val volume: Float = 0.8f,
     /** 0 = no vibration. */
     val haptics: Float = 0.8f,
@@ -47,7 +46,6 @@ object SettingsStore {
         val d = Settings()
         return Settings(
             style = StyleId.of(prefs.getString("style", null)) ?: d.style,
-            favourites = (prefs.getString("favourites", "") ?: "").split(',').mapNotNull { StyleId.of(it) }.toSet(),
             volume = prefs.getFloat("volume", d.volume),
             haptics = prefs.getFloat("haptics", d.haptics),
             calm = prefs.getBoolean("calm", d.calm),
@@ -60,7 +58,6 @@ object SettingsStore {
     private fun write(s: Settings) {
         prefs.edit()
             .putString("style", s.style.name)
-            .putString("favourites", s.favourites.joinToString(",") { it.name })
             .putFloat("volume", s.volume)
             .putFloat("haptics", s.haptics)
             .putBoolean("calm", s.calm)

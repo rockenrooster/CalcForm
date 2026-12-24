@@ -238,7 +238,7 @@ internal class Renderer(private val context: Context, private val state: SceneSt
         var q = state.quality.ordinal
         if (thermal >= PowerManager.THERMAL_STATUS_SEVERE || gentle) q = max(0, q - 1)
         if (thermal >= PowerManager.THERMAL_STATUS_CRITICAL) q = 0
-        return LookKey(style, Quality.entries[if (plain) 2 else q], w, h, Dev.reload, plain)
+        return LookKey(style, Quality.entries[if (plain) 2 else q], w, h, Dev.reload, plain, state.layout?.big == true)
     }
 
     private fun choose(w: Int, h: Int) {

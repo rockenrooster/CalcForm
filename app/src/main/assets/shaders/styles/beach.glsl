@@ -1,5 +1,5 @@
 // Beach. A number drawn in wet sand, pebbles for keys. = sends a wave up the beach; with AC one comes that takes the number along.
-//@style name="Beach" tagline="Written in the sand" light=1 base=#E6CE9E accent=#1E9FB8 ink=#2B1A0C dim=#5E4527 halo=#E8FBEFD0 panel=#FAF0DA edge=#402B1A0C onaccent=#FFFFFF font=casual weight=700 tracking=0.02
+//@style name="Beach" tagline="Written in the sand" light=1 base=#E6CE9E accent=#0B7386 ink=#2B1A0C dim=#5E4527 halo=#E8FBEFD0 panel=#FAF0DA edge=#402B1A0C onaccent=#FFFFFF font=casual weight=700 tracking=0.02
 //@type set=pen pen=0.205 track=0.105 change=melt seconds=0.28 leave=stay leaving=1.0 slam=0.8 tiny=#2B1A0C rim=#F6E6C2
 //@pad shape=own radius=0.9 gap=9 margin=3 sink=3 wide=0.01 flat=-0.02 spring=34 damping=0.5 label=0.41 set=geo pen=0.180 hop=0.9 lit=0 shadow=0.52 blur=8 drop=7
 //@post exposure=1.0 bloom=0.08 threshold=1.5 knee=0.4 radius=0.5 vignette=0.10 grain=0.006 shake=3 bend=0.012

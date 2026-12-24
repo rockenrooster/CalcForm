@@ -28,3 +28,4 @@ keystore.properties
 *.p12
 *.pfx
 *.log
+__pycache__/

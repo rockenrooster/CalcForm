@@ -1,5 +1,5 @@
 // Arcade. An old screen with few, large pixels. Hills scroll by for ever, keys are chunky buttons, and combos earn cheers.
-//@style name="Arcade" tagline="Insert numbers to continue" base=#07081C accent=#FF3F7F ink=#FFFFFF dim=#BFD0FF halo=#FF07081C panel=#10143A edge=#605A7BFF onaccent=#FFFFFF font=monospace weight=700 tracking=0.0 caps=1
+//@style name="Arcade" tagline="Insert numbers to continue" base=#07081C accent=#FF5C86 ink=#FFFFFF dim=#BFD0FF halo=#FF07081C panel=#10143A edge=#605A7BFF onaccent=#16030C font=monospace weight=700 tracking=0.0 caps=1
 //@type set=pixel pen=0.143 ends=square track=0.15 gap=0.36 change=cut seconds=0.05 leave=crumble leaving=1.05 pieces=9x11 jag=0 slam=0.6 tiny=#FFFFFF rim=#05061A
 //@pad shape=pixel radius=0.10 gap=8 margin=2 sink=5 wide=0 flat=0 spring=60 damping=0.9 label=0.36 set=pixel pen=0.143 ends=square hop=0.8 lit=0.10 shadow=0
 //@post exposure=1.0 flat=1 bloom=0.16 threshold=0.9 knee=0.3 radius=0.4 vignette=0.20 grain=0 shake=10 bend=0.018 wave=#FFFFFF light=0.14 width=0.06

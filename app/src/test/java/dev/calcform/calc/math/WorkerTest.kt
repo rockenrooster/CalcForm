@@ -32,6 +32,14 @@ class WorkerTest {
         val z = w.type("C5/0="); assertEquals(Trouble.ZERO_DIVIDE, z.sheet.trouble); assertEquals("0", z.sheet.shown.text())
     }
 
+    /** A phone that is busy with something else gets to the keys late. None of them may be lost: 123456*7= is not 123456*=. */
+    @Test fun aBusyPhoneLosesNoKey() {
+        val w = Worker(null) { Thread.sleep(25); answers.add(it) }.start().also { open.add(it) }; next()
+        for (k in listOf(Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.D6, Key.MUL, Key.D7, Key.EQUALS)) assertTrue("$k was refused", w.press(k))
+        var a = next(); repeat(8) { a = next() }
+        assertEquals("864192", a.sheet.shown.text())
+    }
+
     @Test fun celebratesEachSizeOnce() {
         val w = worker(); next()
         assertEquals(0, w.type("1000*999=").reached); assertEquals(1, w.type("C1000*1000=").reached); assertEquals(2, w.type("=").reached)
@@ -42,8 +50,10 @@ class WorkerTest {
     /** A sum of seconds: three presses wait, a fourth is refused, AC ends it at once and what comes after is right. */
     @Test fun clearStopsALongSum() {
         val w = worker(); next()
-        w.type("7s"); repeat(21) { w.type("=") }             // about 3.5 million digits
-        val t0 = System.nanoTime(); w.press(Key.EQUALS); while (w.since == 0L) Thread.sleep(0, 200_000)
+        // Squares until one is so long that the next takes seconds, however fast the machine is.
+        w.type("7s"); var n = 0; while (w.took < 700f && n++ < 26) w.type("=")
+        val t0 = System.nanoTime(); w.press(Key.EQUALS); while (w.since == 0L && System.nanoTime() - t0 < 5e9) Thread.sleep(1)
+        while (System.nanoTime() - w.since < Worker.LONG + 10_000_000L) Thread.sleep(1)
         assertTrue(w.press(Key.D1)); assertTrue(w.press(Key.D2)); assertTrue(w.press(Key.D3)); assertFalse(w.press(Key.D4)); assertEquals(4, w.pending)
         Thread.sleep(30)
         val t1 = System.nanoTime(); assertTrue(w.press(Key.CLEAR))
