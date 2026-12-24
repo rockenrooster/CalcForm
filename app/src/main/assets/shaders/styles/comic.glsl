@@ -76,16 +76,17 @@ void main() {
 //@frag
 vec4 sprite() { float d = sdStar(vP, 1.0, vC.y > 0.5 ? 5 : 4, 2.6) * vC.x, w = 2.2 * uOut.z; vec3 c = vC.z < 0.34 ? #FFFFFF : vC.z < 0.67 ? #FFE02E : #3FC4FF; return vec4(mix(INK, c, fill(d + w)), 1.0) * fill(d); }
 //@sprites dust count=54 when=clear life=1.15
-// What digits leave behind when they run.
-VARY vec2 vP; flat VARY vec3 vC;
+// What digits leave behind when they run: a round cloud with five puffs around it, each cloud turned its own way.
+VARY vec4 vP; flat VARY vec2 vC;
+const vec2 PUFF[5] = vec2[5](vec2(0.52, 0.0), vec2(0.1607, 0.4946), vec2(-0.4207, 0.3056), vec2(-0.4207, -0.3056), vec2(0.1607, -0.4946));
 //@vert
 void main() {
     float id = float(gl_InstanceID); vec4 h = hash4(id + 9.0); float U = unitPx(), x = h.x, t = uClear.x - 0.17 - 0.22 * x; if (t < 0.0 || t > 0.8) { gl_Position = GONE; return; }
     vec2 P = uWas.xy + vec2((x * 2.0 - 1.0) * uWas.z - (0.10 + 0.35 * h.y) * U * (1.0 - exp(-t * 5.0)), -uWas.w * (0.9 - 0.9 * h.z) + 0.12 * U * t * h.w); float s = (0.05 + 0.075 * h.w) * U * backOut(t / 0.18, 2.0) * (1.0 - smoothstep(0.42, 0.8, t));
-    vP = corner() * 1.25; vC = vec3(s, h.y, h.z); gl_Position = place(P + vP * s);
+    vec2 q = corner() * 1.25; vP = vec4(q, rot(h.y * 6.0) * q); vC = vec2(s, h.z); gl_Position = place(P + q * s);
 }
 //@frag
 vec4 sprite() {
-    vec2 p = vP; float d = length(p) - 0.62; for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566 + vC.y * 6.0; d = min(d, length(p - 0.52 * vec2(cos(a), sin(a))) - 0.40); }
-    d *= vC.x; float w = 2.6 * uOut.z; vec3 c = mix(#FFFFFF, #E3D3A8, smoothstep(0.1, -0.7, p.y)); return vec4(mix(INK, c, fill(d + w)), 1.0) * fill(d);
+    float near = 9.0; for (int i = 0; i < 5; i++) { vec2 q = vP.zw - PUFF[i]; near = min(near, dot(q, q)); }
+    float d = min(length(vP.xy) - 0.62, sqrt(near) - 0.40) * vC.x, w = 2.6 * uOut.z; vec3 c = mix(#FFFFFF, #E3D3A8, smoothstep(0.1, -0.7, vP.y)); return vec4(mix(INK, c, fill(d + w)), 1.0) * fill(d);
 }

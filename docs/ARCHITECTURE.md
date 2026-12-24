@@ -13,6 +13,29 @@ ui/        Fingers (touch, keyboard, TalkBack to keys), Stage and its sheets, Pl
 update/    the in-app updater            dev/      remote control for debug and staging builds
 ```
 
+## How the calculator behaves
+
+`CalculatorTest` is the specification; these are the cases that matter most.
+
+| Keys | Shows |
+|---|---|
+| `2 × 2 = = =` | 4, 8, 16: `=` repeats the last step on the result, as often as anyone likes |
+| `2 + 3 × 4 = =` | 14, then 56 (it repeats `× 4`) |
+| `5 × = =` | 25, 125 (nothing typed after `×`: the number itself) |
+| `2 × 3 = 5 =` | 6, then 15 (a new number goes through the same step) |
+| `5 x² = =` | 25, 625, 390,625 |
+| `200 + 10 % =` | 220 |
+| `1 ÷ 3 × 3 =` | 1: fractions are exact, so nothing ever drifts |
+| `5 ÷ 0 =` | a friendly message; the number and the sum stay as they were |
+| `⌫` | takes back a digit; after an operator, the operator; on a result, its last digit |
+| `AC` | clears everything, including what `=` repeats |
+
+A decimal that never ends shows 16 digits and a mark that it goes on (setting: 16, 64, 256 or 1,000). `=` held repeats after half a
+second, up to eight times a second. There is no limit on digits: the phone's memory ends it, with a message and the last number kept.
+
+The number is right-aligned in groups of three: one line up to about 15 digits, then smaller figures in rows, from 96 dp down to 10.5 dp
+high, then it scrolls. Above it stands the step being worked out, below it its name and something about it. `=` is always the biggest key.
+
 ## From finger to pixel
 
 `MainActivity.dispatchTouchEvent` hands every touch to `Fingers` before anything else in the window sees it. A key acts when the
@@ -61,7 +84,7 @@ Compose *foundation* over the engine's surface, drawn only when something in it 
 7. **screen**: world + glow, keys, particles, halos, figures, words, straight into the window's buffer. `lib/final.glsl` finishes every
    pixel on the way (exposure, tone, dither); the buffer itself encodes sRGB.
 
-The plan had a full-size HDR stage before the screen and a final pass over it. On the Moto those two alone cost 7 of 17.6 ms.
+A full-size HDR stage before the screen and a final pass over it would be the usual way. On the Moto those two alone cost 7 of 17.6 ms.
 
 **Flash limit** (`engine/limit.glsl`): the picture is measured in 4 × 8 fields. A rise by a tenth costs a field one of two tokens, and a
 new one takes a second; without one the light there is held back. The whole picture may only rise so far above its slow average, and

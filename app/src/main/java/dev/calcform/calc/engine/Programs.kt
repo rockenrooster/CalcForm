@@ -146,6 +146,9 @@ internal class Programs(private val context: Context, val sources: Sources, /** 
     private companion object {
         /** Engine passes that work with what the screen will show: lib/final comes before them. */
         val TONED = setOf("ground", "meter", "limit", "aura")
+        /** Binaries kept on disk. All styles together have about 600 programs, and 600 more at the quality a warm phone falls back to. */
+        const val MOST = 1500
+        const val ENOUGH = 1250
     }
 
     private fun compile(type: Int, src: String, label: String): Int {
@@ -205,9 +208,9 @@ internal class Programs(private val context: Context, val sources: Sources, /** 
     /** Old binaries (other app versions, edited shaders) go, least recently used first. */
     private fun trim() {
         val all = dir.listFiles() ?: return
-        if (all.size <= 220) return
+        if (all.size <= MOST) return
         all.sortBy { it.lastModified() }
-        for (i in 0 until all.size - 180) all[i].delete()
+        for (i in 0 until all.size - ENOUGH) all[i].delete()
     }
 
     private fun sha(src: String): String {

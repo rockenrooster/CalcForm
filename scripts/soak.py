@@ -26,8 +26,9 @@ if a.heat:
         app.do('keys C7*3='); f = during(tap('D1', 'EQUALS', 'EQUALS', 'EQUALS', 'D5', 'EQUALS', 'EQUALS', 'EQUALS'), 26); print('%5.1f min  %.1f fps, %d of %d late, scale %.2f, %s' % (((time.time() - t0) / 60,) + f + (warm(),)), flush=True)
 else:
     for s in styles(a.styles):
+        here = []
         def check(ok, what):
-            if not ok: wrong.append('%s: %s' % (s, what))
+            if not ok: here.append(what)
         began = time.time(); app.style(s, 0.0); load = time.time() - began; time.sleep(1.5); app.do('keys C'); time.sleep(0.4)
         typed = during(tap('D1', 'D2', 'D3', 'D4', 'MUL', 'D5', 'D6', 'EQUALS', 'BACK', 'CLEAR'), 11)
         app.do('keys C7*3='); time.sleep(0.5); fast = during(tap('EQUALS', 'EQUALS', 'EQUALS', 'EQUALS'), 11); app.do('stats off')
@@ -40,7 +41,7 @@ else:
         app.sh('input keyevent KEYCODE_HOME'); time.sleep(1.5); app.sh('am start -n %s/dev.calcform.calc.MainActivity' % APP); time.sleep(2.0); app.sh(tap('EQUALS')); time.sleep(0.6); check((app.say() or '').startswith('672'), '= after coming back: %s' % app.say()); check(app.ask('shown', r'shown (\w+)') == s.upper(), 'another style after coming back')
         folder = os.path.join(ROOT, 'captures', 'soak'); os.makedirs(folder, exist_ok=True); app.shot().save(os.path.join(folder, s + '.png')); side.save(os.path.join(folder, s + '-side.png'))
         for n, f in (('typing', typed), ('=', fast)): check(f[0] > 57 and f[1] <= max(2, f[2] * 0.01), '%s: %.1f fps, %d of %d late' % ((n,) + f[:3]))
-        print('%-13s there after %.1f s | typing %.1f fps, %d of %d late, scale %.2f | = %.1f fps, %d of %d late, scale %.2f | %s | %.0f s' % ((s, load) + typed + fast + (warm(), time.time() - began)), flush=True)
+        print('%-13s there after %.1f s | typing %.1f fps, %d of %d late, scale %.2f | = %.1f fps, %d of %d late, scale %.2f | %s | %.0f s | %s' % ((s, load) + typed + fast + (warm(), time.time() - began, 'WRONG: ' + '; '.join(here) if here else 'all checks passed')), flush=True); wrong += ['%s: %s' % (s, x) for x in here]
 app.do('stats off; turn free; keys C')
 bad = [l for l in app.sh("logcat -d -T '%s' '*:E'" % born).split('\n') if re.search('calcform|AndroidRuntime|FATAL|CalcForm', l)]
 print('errors in the log: %d' % len(bad)); print('\n'.join(x[:200] for x in bad[:8])); print('wrong:\n  ' + '\n  '.join(wrong) if wrong else 'nothing wrong')

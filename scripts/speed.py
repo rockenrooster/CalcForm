@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""How fast every style is on a phone: GPU time of a frame at rest and in the middle of forty quick = (told at the fastest clock seen,
-see Renderer.bench), and the frames lost while somebody types and while = is held, as SurfaceFlinger saw them.
+"""How fast every style is on a phone: GPU time of a frame at rest, in the middle of forty quick = and in the middle of AC (told at the
+fastest clock seen, see Renderer.bench), and the frames lost while somebody types and while = is held, as SurfaceFlinger saw them.
   python scripts/speed.py [style ...] --phone SERIAL [--parts rlbkfx]      (lock the phone first: scripts/device.ps1)
 --parts: what single passes take while = is held (letters: dev/DevReceiver.kt, skip)."""
 import argparse, glob, os, re, statistics, subprocess, sys, threading, time
@@ -28,5 +28,6 @@ for s in [x.lower() for x in a.styles] or [os.path.splitext(os.path.basename(p))
     do('scale %s; keys C123456789' % a.scale); time.sleep(4.5); do('bench 5'); time.sleep(2.0); rest = bench(); do('bench 0')
     do('fx off; keys C12*7='); time.sleep(3); do('speed 110; keys %s; fx equals 0.08' % ('=' * 40)); time.sleep(7); do('bench 5'); time.sleep(2.0); busy = bench()
     parts = ' '.join('%s %.1f' % (p, busy - bench(p)) for p in a.parts)
-    print('%-13s rest %5.1f ms, = %5.1f ms | typing %s | = held %s%s' % (s, rest, busy, typing, held, ' | ' + parts if parts else ''), flush=True)
+    do('bench 0; fx off; speed 60; keys C123456789*3='); time.sleep(3); do('fx clear 0.35'); time.sleep(1.5); do('bench 5'); time.sleep(2.0); gone = bench()
+    print('%-13s rest %5.1f ms, = %5.1f ms, AC %5.1f ms | typing %s | = held %s%s' % (s, rest, busy, gone, typing, held, ' | ' + parts if parts else ''), flush=True)
     do('bench 0; skip ; fx off; scale 0; speed 60')

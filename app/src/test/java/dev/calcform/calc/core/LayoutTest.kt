@@ -35,7 +35,7 @@ class LayoutTest {
         }
     }
 
-    @Test fun rowsAsInThePlan() {
+    @Test fun rowsOfKeys() {
         fun rows(l: Layout) = Key.entries.groupBy { l.cells[it.ordinal].top }.toSortedMap().values.map { r -> r.sortedBy { l.cells[it.ordinal].left } }
         val tall = rows(Layout.of(1080, 2400, 2.5f)); val wide = rows(Layout.of(2400, 1080, 2.5f))
         assertEquals(listOf(Key.CLEAR, Key.BACK, Key.PERCENT, Key.DIV), tall[0]); assertEquals(listOf(Key.SIGN, Key.D0, Key.DOT, Key.SQUARE), tall[4]); assertEquals(listOf(Key.EQUALS), tall[5])

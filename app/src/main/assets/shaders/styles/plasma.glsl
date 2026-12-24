@@ -32,7 +32,7 @@ VARY vec2 vQ; flat VARY vec4 vC;
 //@vert
 void main() {
     int j = gl_InstanceID / 16, k = gl_InstanceID % 16; float s = float(j) * 1.37 + 0.5, t = uT.z, U = unitPx(), a = (float(j) + 0.5) / 10.0 * 2.5 - 1.25 + 0.30 * sin(t * 0.23 + s * 5.0) + 0.16 * sin(t * 0.61 + s * 9.0); vec2 A = core() + vec2((float(j) - 4.5) * 0.12, 0.05) * U, B = core() + vec2(sin(a), cos(a)) * 3.0 * U; if (beside()) B = core() + vec2(sin(a * 2.4), cos(a * 2.4)) * 2.4 * U;
-    vec4 o_ = piece(A, B, k, 16, s, 0.50, 13.0, vQ); vec2 mid_ = mix(A, B, vQ.y); float beat = 0.55 + 0.45 * sin(t * (1.1 + 0.3 * float(j)) + s * 3.0); vC = vec4(mix(VIO, #FF5FD0, vQ.y * 0.8), (0.30 + 0.55 * beat + 0.5 * uAccent.w) * (1.0 - 0.9 * behind(mid_, 0.12)) * (1.0 - 0.55 * smoothstep(0.55, 1.0, vQ.y)));
+    vec4 o_ = piece(A, B, k, 16, s, 0.50, 13.0, vQ); vec2 at_ = bent(A, B, vQ.y, s, 0.50); float beat = 0.55 + 0.45 * sin(t * (1.1 + 0.3 * float(j)) + s * 3.0); vC = vec4(mix(VIO, #FF5FD0, vQ.y * 0.8), (0.30 + 0.55 * beat + 0.5 * uAccent.w) * (1.0 - 0.92 * behind(at_, 0.16)) * (1.0 - 0.55 * smoothstep(0.55, 1.0, vQ.y)));
     gl_Position = o_;
 }
 //@frag

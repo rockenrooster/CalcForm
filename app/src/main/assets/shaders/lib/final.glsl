@@ -10,7 +10,12 @@ mediump float limitAt(vec2 P) { vec2 uv = P / uOut.xy; return textureLod(uLimit,
 vec3 ringColour(vec2 P, vec4 light) {
 #ifdef HUE
     vec3 s = vec3(0.0); float U = unitPx(); if (uBoom.x > 1.0) return s;
-    for (int i = 0; i < 4; i++) { vec4 r = uWave[i]; if (r.z > 0.9) break; float l = length(P - r.xy) / U, x = (l - r.z * 3.4) / light.w; s += (0.5 + 0.5 * cos(TAU * (l * 0.55 - r.z * 0.9 + uBoomB.z * 0.37 + vec3(0.0, 0.67, 0.33)))) * exp(-x * x) * exp(-r.z * 2.2) * (0.4 + 0.8 * r.w); }
+    for (int i = 0; i < 4; i++) {
+        vec4 r = uWave[i]; if (r.z > 0.9) break; float l = length(P - r.xy) / U, x = (l - r.z * 3.4) / light.w;
+        // Yellow is four times as bright as blue: evened out, or a yellow front would drown the signs it runs over.
+        vec3 h = 0.5 + 0.5 * cos(TAU * (l * 0.55 - r.z * 0.9 + uBoomB.z * 0.37 + vec3(0.0, 0.67, 0.33))); h *= 0.60 / (0.30 + dot(h, vec3(0.2126, 0.7152, 0.0722)));
+        s += h * exp(-x * x) * exp(-r.z * 2.2) * (0.4 + 0.8 * r.w);
+    }
     return light.rgb * s;
 #else
     return light.rgb * ringLight(P, light.w);

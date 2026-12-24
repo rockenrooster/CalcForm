@@ -64,6 +64,13 @@ vec4 key(Key k) {
     vec3 c = C * 0.76 * g; c *= 1.0 - 0.28 * smoothstep(4.0 * dp, -1.0 * dp, sdRound(k.p - vec2(1.5, -2.0) * dp, k.b - vec2(4.0, 4.0) * dp, k.r * 0.8)); vec3 t = C * g * (1.0 + 0.030 * k.p.y / k.b.y); float f = k.p.y + k.b.y * 0.72; t *= 1.0 - 0.10 * exp(-abs(f) / (1.2 * dp)) + 0.05 * exp(-abs(f - 1.8 * dp) / dp); c = mix(c, t, fill(d2)); c *= 1.0 + 0.12 * k.hot;
     vec3 S = k.kind == 3 ? #FFFFFF : INKY; if (k.kind == 3) c *= 0.86; return vec4(mix(c, S, fill(k.ink)), 1.0) * fill(k.d + wave_ * 0.5);
 }
+//@bake ball size=512x512 format=rgba8 mips=1
+// Four sheets of paper crumpled into balls, a figure high each: r how far to the edge, g light, b what is left of the ink in the folds.
+void main() {
+    vec2 u = bakeUv() * 2.0, id = floor(u), q = fract(u) - 0.5; float seed = 0.13 + 0.25 * (id.x + 2.0 * id.y), l = length(q), a = atan(q.y, q.x), R = 0.36 + 0.030 * sin(a * 5.0 + seed * 9.0) + 0.022 * sin(a * 9.0 + seed * 20.0);
+    vec2 v = cells(q * 5.5 + seed * 9.0); float f = (0.55 + 0.45 * fract(v.y * 7.0) + 0.16 * (q.y - q.x) / 0.36) * smoothstep(0.0, 0.05, v.x + 0.03);
+    o = vec4(sat(0.5 + (l - R) * 2.5), sat(f * 0.75), 0.55 * smoothstep(0.06, 0.02, abs(sin(q.x * 9.0 + v.y * 8.0)) * 0.3) * step(0.62, v.y), 1.0);
+}
 //@digits reach=0.04 halo=0.22
 vec4 halo(Digit k) { float d = glyphAt(k.glyph, k.p / k.cap + vec2(-0.022, 0.038)).x, a = (1.0 - smoothstep(-0.02, 0.075, d)) * 0.34 * smoothstep(0.55, 0.40, k.fresh);      // not while the card still turns
     if (k.gone >= 0.0) a *= 1.0 - sat(k.gone * 4.0); return vec4(#5A4632 * 0.4 * a, a); }
@@ -71,7 +78,8 @@ vec4 digit(Digit k) {
     vec2 q = k.p / k.cap; float d = k.d; vec3 c = INKY * (0.80 + 0.35 * card(k.P) * (0.9 + 0.2 * q.y));
     if (k.gone >= 0.0) {
         // Crumpled into a ball of paper.
-        float m = smoothstep(0.02, 0.30, k.gone - 0.10 * k.turn / max(k.many - 1.0, 1.0)), l = length(q), a = atan(q.y, q.x), R = 0.36 + 0.030 * sin(a * 5.0 + k.seed * 9.0) + 0.022 * sin(a * 9.0 + k.seed * 20.0); d = mix(k.d, (l - R) * k.cap, m); vec2 v = cells(q * 5.5 + k.seed * 9.0); float f = 0.55 + 0.45 * fract(v.y * 7.0) + 0.16 * (q.y - q.x) / 0.36; c = mix(c, #FDF6E8 * f * smoothstep(0.0, 0.05, v.x + 0.03), smoothstep(0.35, 0.9, m)); c = mix(c, INKY, 0.55 * smoothstep(0.06, 0.02, abs(sin(q.x * 9.0 + v.y * 8.0)) * 0.3) * m * step(0.62, v.y));
+        float m = smoothstep(0.02, 0.30, k.gone - 0.10 * k.turn / max(k.many - 1.0, 1.0)), which = floor(k.seed * 3.99); vec4 b = texture(b_ball, (clamp(q, -0.49, 0.49) + 0.5 + vec2(mod(which, 2.0), floor(which * 0.5))) * 0.5);
+        d = mix(k.d, (b.r - 0.5) * 0.4 * k.cap, m); c = mix(c, #FDF6E8 * (b.g / 0.75), smoothstep(0.35, 0.9, m)); c = mix(c, INKY, b.b * m);
     }
     c = mix(c, #E4573D, 0.16 * k.fresh * k.fresh); return vec4(c, 1.0) * fill(d);
 }

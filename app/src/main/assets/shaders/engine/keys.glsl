@@ -88,7 +88,8 @@ void main() {
 #ifdef DEV
     if (uMask > 0.5) { o = vec4(vec3(1.0), 1.0) * fill(k.ink); return; }
 #endif
-    vec4 c = key(k); c.rgb += vWave * (0.35 * c.a + 0.9 * min(c.rgb, 1.0)) * (1.0 - 0.9 * clearing(d, cap));      // the sign stays as it is
+    // The light of the rings leaves the sign as it is, and what lies right around it.
+    vec4 c = key(k); c.rgb += vWave * (0.35 * c.a + 0.9 * min(c.rgb, 1.0)) * (0.08 + 0.92 * smoothstep(0.10, 0.26, d / cap));
     o = shown(c, vGain);
 }
 #endif
