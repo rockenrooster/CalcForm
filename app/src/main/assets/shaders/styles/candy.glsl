@@ -3,6 +3,8 @@
 //@type set=geo pen=0.190 track=0.085 change=melt seconds=0.28 leave=pop leaving=0.95 slam=1 tiny=#FFFFFF rim=#2C0F06
 //@pad shape=round radius=0.64 gap=9 margin=2 sink=3 wide=0.055 flat=-0.11 spring=27 damping=0.20 label=0.40 pen=0.175 hop=1 shadow=0.42 blur=11 drop=7
 //@post exposure=1.0 bloom=0.20 threshold=1.7 knee=0.4 radius=0.55 vignette=0.16 grain=0.004 shake=5 bend=0.030 wave=#FFB3D9 light=0.32 width=0.20
+//@sound key=C4 room=small hall=studio wet=0.14 wetbig=0.24 digits="marimba v=.85 | pop o=1 v=.28" operator="pop f=300 v=.75 | marimba n=0,2 every=.05 v=.6" function="kalimba n=0 v=.6 | pop f=620 v=.4" back="pop f=430 v=.8 | pop f=700 at=.05 v=.35" equals="boing o=-1 v=.55 | marimba n=0,2,4,5 every=.055 v=.85 w=.6 | pop x=8 every=.045 rise=1 o=1 j=.012 v=.32 w=.9 | kalimba n=7,9 at=.24 every=.08 v=.5 from=3 | thump f=70 v=.7 from=2" clear="glide n=0 o=-1 by=2.6 d=1.2 v=.5 peak=.8 | pop x=7 at=.2 every=.07 f=360 j=.015 v=.8 w=.9 | squelch at=.66 f=300 v=.35" party="marimba n=0,2,4,5,7,9,10 every=.075 w=.7 v=.85 | kalimba n=5,7,9 at=.6 every=.1 v=.6 | pop x=22 every=.05 at=.2 j=.02 o=1 v=.3 w=.9 | sparkle d=1.4 v=.35"
+//@touch digits="tick .45" operator="click .5" equals="rise .4, click 1 @5, tick .7 @50, tick .4 @50" clear="swell .5, tick .8, tick .6 @35, tick .5 @35"
 //@common
 const vec3 CARAMEL = #2C0F06;
 const vec3 ICING = #FFFCF6 * 1.55;

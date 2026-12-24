@@ -9,6 +9,7 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import dev.calcform.calc.audio.Sound
 import dev.calcform.calc.core.Desk
 import dev.calcform.calc.core.SceneState
 import dev.calcform.calc.core.SettingsStore
@@ -16,7 +17,9 @@ import dev.calcform.calc.core.StyleId
 import dev.calcform.calc.dev.DevReceiver
 import dev.calcform.calc.dev.Tools
 import dev.calcform.calc.engine.Refresh
+import dev.calcform.calc.math.Answer
 import dev.calcform.calc.styles.Styles
+import dev.calcform.calc.ui.Feel
 import dev.calcform.calc.ui.Fingers
 import dev.calcform.calc.ui.Stage
 import dev.calcform.calc.ui.StageView
@@ -27,6 +30,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private lateinit var stage: Stage
     private lateinit var view: StageView
+    private lateinit var ear: (Answer) -> Unit
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,12 +42,17 @@ class MainActivity : ComponentActivity() {
         }
         val scene = SceneState(Styles.sure(SettingsStore.value.style))
         stage = Stage(scene, Fingers(scene))
+        val feel = Feel(scene)
+        stage.fingers.feel = { k, x, taken, _ -> feel.pressed(k, x, taken) }
+        ear = feel::answered
+        Sound.init(this, scene.style)
         view = StageView(this, stage)
         setContentView(view)
         Refresh.apply(this, 0)
         lifecycleScope.launch {
             SettingsStore.state.collect { s ->
-                scene.style = Styles.sure(s.style); scene.quality = s.quality; scene.calm = s.calm || still()
+                val style = Styles.sure(s.style); if (style != scene.style) Sound.setStyle(style, arrive = true)
+                scene.style = style; scene.quality = s.quality; scene.calm = s.calm || still()
                 if (s.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
@@ -55,8 +64,8 @@ class MainActivity : ComponentActivity() {
     private fun still() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
     // The calculator is drawn as long as it can be seen: also behind a system dialog and beside another app.
-    override fun onStart() { super.onStart(); Desk.scene = stage.scene; stage.scene.calm = SettingsStore.value.calm || still(); view.world?.resume() }
-    override fun onStop() { stage.fingers.letGo(); view.world?.pause(); Desk.worker.flush(); super.onStop() }
+    override fun onStart() { super.onStart(); Desk.scene = stage.scene; Desk.ear = ear; Sound.setForeground(true); stage.scene.calm = SettingsStore.value.calm || still(); view.world?.resume() }
+    override fun onStop() { stage.fingers.letGo(); view.world?.pause(); Desk.worker.flush(); if (Desk.ear === ear) { Desk.ear = null; Sound.setForeground(false) }; super.onStop() }
 
     override fun onResume() {
         super.onResume()

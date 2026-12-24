@@ -28,7 +28,8 @@ import java.util.Random
  * Commands, one after the other: style <name>, keys <0-9 . + - * / = C(lear) <(back) n(egative) % s(quare)>, speed <ms between keys>,
  * number <how many digits>, fx equals|clear|party <s> (presses = or AC and stops the clock so long after), fx off, labels on|off (only
  * figures and signs, white on black), stats on [flashes] [time|passes]|off (flashes: counts them; passes: GPU time of each, but that slows
- * everything down), scale <0..1, 0 = adaptive>, quality <name>, calm on|off, reload, mute on|off (kept),
+ * everything down), scale <0..1, 0 = adaptive>, quality <name>, calm on|off, reload, mute on|off (kept), hush on|off
+ * (while mute: the mixer runs all the same, and puts out silence), sound (logs how it is doing),
  * open GALLERY|SETTINGS|NONE, room <zoom> [font] (as on a phone that much smaller, with that much larger type), turn land|port|free,
  * bench <n> (draws every frame n times over and logs what one costs with the GPU at full speed), skip <letters> (leaves out: w world, s shadows,
  * b ground, k keys, f figures, x particles, g glow, l flash limit, r the small copy, n the net that bends, p everything on the screen, t words), tilt <x> <y>|off, scroll <0..1>,
@@ -72,7 +73,9 @@ class DevReceiver : BroadcastReceiver() {
             "quality" -> Quality.entries.firstOrNull { it.name.equals(a.getOrNull(1), true) }?.let { q -> SettingsStore.update { it.copy(quality = q) } }
             "calm" -> SettingsStore.update { it.copy(calm = on) }
             "reload" -> Dev.reload++
-            "mute" -> Tools.mute(context, on)
+            "mute" -> { Tools.mute(context, on); Tools.hush = false }
+            "hush" -> Tools.hush = on
+            "sound" -> Log.i("CalcForm", "sound: ${dev.calcform.calc.audio.Sound.report()}; vibration: ${dev.calcform.calc.haptics.Haptics.abilities}")
             "open" -> Panel.entries.firstOrNull { it.name.equals(a.getOrNull(1), true) }?.let { s?.open(it) }
             "room" -> { Tools.zoom = f(1).coerceIn(0.5f, 2f); Tools.font = if (a.size > 2) f(2) else 1f; view?.get()?.place() }
             "turn" -> activity?.get()?.requestedOrientation = when (a.getOrNull(1)) { "land" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE; "port" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
