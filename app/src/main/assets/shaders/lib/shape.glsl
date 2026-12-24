@@ -14,3 +14,5 @@ float shapeBlob(vec2 p, vec2 b, float r, float seed) {
 }
 /** Between a box and an ellipse: pebbles, sweets. */
 float shapeSuper(vec2 p, vec2 b, float r, float seed) { vec2 q = abs(p) / b; float k = 3.2 + 0.8 * seed, l = pow(pow(q.x, k) + pow(q.y, k), 1.0 / k); return (l - 1.0) * min(b.x, b.y) * mix(1.0, length(p) / max(l * min(b.x, b.y), 1.0), 0.35); }
+/** Distance to the sign of key g in caps, p from its middle, for a second look at it: an engraved edge, a shadow (engine/keys.glsl). */
+float labelD(int g, vec2 p);

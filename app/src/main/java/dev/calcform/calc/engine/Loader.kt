@@ -114,7 +114,7 @@ internal class Loader(private val context: Context, share: EGLContext, private v
         val made = ArrayList<() -> Unit>()              // what to give back when the build fails half way
         fun undo(): Look? { for (g in made) g(); return null }
         val atlas = glyphs.figures(type.glyphs, (Fit.MOST_DP * density * 0.78f).roundToInt().coerceIn(120, 260), programs).also { a -> made.add { a.release() } }
-        val tiny = glyphs.figures(type.glyphs.copy(stroke = false), (SMALL_DP * 1.25f * density).roundToInt().coerceIn(32, 80), programs).also { a -> made.add { a.release() } }
+        val tiny = glyphs.figures(type.glyphs.copy(stroke = false, thin = maxOf(type.glyphs.thin, type.glyphs.pen * 0.72f)), (SMALL_DP * 1.25f * density).roundToInt().coerceIn(32, 80), programs).also { a -> made.add { a.release() } }
         val labels = glyphs.labels(pad.with(type), (40f * density).roundToInt().coerceIn(72, 150), programs).also { a -> made.add { a.release() } }
         GLES30.glBindVertexArray(vao)
 
