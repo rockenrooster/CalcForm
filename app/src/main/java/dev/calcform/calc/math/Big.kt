@@ -1,5 +1,9 @@
 package dev.calcform.calc.math
 
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -92,6 +96,7 @@ class Big private constructor(val sign: Int, internal val mag: IntArray, interna
         require(exp > 0)
         val n = mag.size.toLong() + exp
         if (n > MOST) throw TooBig()
+        Work.room(n)
         return IntArray(n.toInt()).also { System.arraycopy(mag, 0, it, exp, mag.size) }
     }
 
@@ -103,7 +108,22 @@ class Big private constructor(val sign: Int, internal val mag: IntArray, interna
         return sign * r
     }
 
-    /** Every digit; for tests, saving and copying. */
+    /** For [read]. [go] is asked now and then; when it says no, this gives up and returns false. */
+    internal fun write(out: DataOutputStream, go: () -> Boolean): Boolean {
+        out.writeByte(sign); out.writeInt(exp); out.writeInt(mag.size)
+        val part = ByteBuffer.allocate(min(mag.size, PIECE) * 4)
+        var i = 0
+        while (i < mag.size) {
+            if (!go()) return false
+            val n = min(PIECE, mag.size - i)
+            part.clear(); part.asIntBuffer().put(mag, i, n)
+            out.write(part.array(), 0, n * 4)
+            i += n
+        }
+        return true
+    }
+
+    /** Every digit; for tests and copying. */
     override fun toString(): String {
         if (sign == 0) return "0"
         val w = whole; val p = part
@@ -120,6 +140,29 @@ class Big private constructor(val sign: Int, internal val mag: IntArray, interna
         private const val LIMIT = 222_000_000L
         /** Limbs in one array at most. */
         private const val MOST = 120_000_000L
+        /** Limbs written or read at once. */
+        private const val PIECE = 1 shl 14
+
+        /** What [write] wrote. Throws an [IOException] for anything that is not a number. */
+        internal fun read(from: DataInputStream): Big {
+            val sign = from.readByte().toInt(); val exp = from.readInt(); val size = from.readInt()
+            if (sign !in -1..1 || size < 0 || size > MOST || (sign == 0) != (size == 0) || abs(exp.toLong()) > LIMIT) throw IOException("not a number")
+            if (size == 0) return ZERO
+            Work.room(size.toLong())
+            val mag = IntArray(size)
+            val part = ByteBuffer.allocate(min(size, PIECE) * 4)
+            var i = 0
+            while (i < size) {
+                val n = min(PIECE, size - i)
+                from.readFully(part.array(), 0, n * 4)
+                part.clear(); part.asIntBuffer().get(mag, i, n)
+                i += n
+            }
+            for (x in mag) if (x !in 0 until Mag.B) throw IOException("not a number")
+            if (mag[0] == 0 || mag[size - 1] == 0) throw IOException("not a number")
+            return Big(sign, mag, exp)
+        }
+
         val ZERO = Big(0, Mag.NONE, 0)
         val ONE = Big(1, Mag.ONE, 0)
 

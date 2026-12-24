@@ -1,5 +1,9 @@
 package dev.calcform.calc.math
 
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+
 /** The keys. Names are stored on phones: never rename them. */
 enum class Key(val say: String) {
     D0("zero"), D1("one"), D2("two"), D3("three"), D4("four"), D5("five"), D6("six"), D7("seven"), D8("eight"), D9("nine"),
@@ -206,20 +210,33 @@ class Calculator(private val digits: () -> Int = { 16 }) {
         return out
     }
 
-    /** One line that [restore] reads back; null when the number is too long to keep. */
-    fun save(most: Long = 50_000): String? {
+    /**
+     * The number shown and what = repeats, for [restore]. The format is stored on phones: change it only together with [SAVED].
+     * [go] is asked now and then; when it says no (a key was pressed), this gives up and returns false.
+     */
+    fun save(out: DataOutputStream, go: () -> Boolean = { true }): Boolean {
         val x = operand()
-        if (x.n.whole + x.n.part > most || x.d.whole > most || arg.n.whole + arg.n.part > most || arg.d.whole > most) return null
-        return listOf("1", x.toString(), again?.name ?: "", arg.toString()).joinToString(";")
+        out.writeInt(SAVED); out.writeUTF(again?.name ?: "")
+        return x.n.write(out, go) && x.d.write(out, go) && arg.n.write(out, go) && arg.d.write(out, go)
     }
 
-    fun restore(s: String?): Sheet {
-        val t = s?.split(';')
-        if (t != null && t.size == 4 && t[0] == "1") try {
-            val v = Num.parse(t[1]); val a = Num.parse(t[3])
-            reset(); value = v; again = Key.entries.firstOrNull { it.name == t[2] }; arg = a
-        } catch (_: RuntimeException) { reset() }
-        sheet = Sheet(shown(), emptyList(), Did.NOTHING, null, !value.isZero, 0, Trouble.NONE)
+    /** Starts afresh with what [save] wrote; with zero when that is missing or damaged. */
+    fun restore(from: DataInputStream?): Sheet {
+        reset()
+        if (from != null) try {
+            if (from.readInt() == SAVED) {
+                val k = from.readUTF()
+                val v = Num.again(Big.read(from), Big.read(from)); val a = Num.again(Big.read(from), Big.read(from))
+                if (v != null && a != null) { value = v; arg = a; again = Key.entries.firstOrNull { it.name == k && (it.isOperator || it == Key.SQUARE) } }
+            }
+        } catch (_: IOException) { reset() } catch (_: TooBig) { reset() } catch (_: OutOfMemoryError) { reset() }
+        return refresh()
+    }
+
+    /** The same state once more, when it should be shown differently (more digits of an endless decimal). */
+    fun refresh(): Sheet {
+        val done = phase == Phase.DONE
+        sheet = Sheet(shown(), if (done) line else pending(), Did.NOTHING, null, done && !value.isZero, 0, Trouble.NONE)
         return sheet
     }
 
@@ -234,5 +251,9 @@ class Calculator(private val digits: () -> Int = { 16 }) {
         }
     }
 
-    private companion object { const val MOST_TYPED = 20_000 }
+    private companion object {
+        const val MOST_TYPED = 20_000
+        /** "CF" and the version of the format. */
+        const val SAVED = 0x43460001
+    }
 }

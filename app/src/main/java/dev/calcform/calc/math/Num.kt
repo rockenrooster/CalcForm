@@ -56,11 +56,11 @@ class Num private constructor(val n: Big, val d: Big) {
         if (!endless) return n
         val lead = n.top - d.top                        // the first digit stands there or one lower
         val places = max(least.toLong(), digits - 1L - lead)
-        val a = n.abs.shift(places + 1)
+        // Two digits to spare: one for a first digit that stands lower, one to round by.
+        val a = n.abs.shift(places + 2)
         val q = Mag.divRem(if (a.exp >= 0) a.limbs() else whole(a), d.limbs()).q
-        val r = Big.make(n.sign, q, 0).shift(-places - 1)
-        // One digit too many when the first one is lower: harmless, but the count should be right.
-        return r.round(if (lead >= 0 || r.isZero) -places else -max(least.toLong(), digits - 1L - r.top))
+        val r = Big.make(n.sign, q, 0).shift(-places - 2)
+        return r.round(-max(least.toLong(), digits - 1L - r.top))
     }
 
     private fun whole(a: Big): IntArray = a.cut(0).limbs()
@@ -72,13 +72,15 @@ class Num private constructor(val n: Big, val d: Big) {
     companion object {
         /** Divisors longer than this many limbs are not searched for twos and fives. */
         private const val STRIP = 2500
-        /** Fractions with a longer divisor become decimals. */
-        private const val KEEP = 240
+        /** Fractions with a longer divisor (3,600 digits) become decimals. */
+        private const val KEEP = 400
         /** Digits of such a decimal. */
         const val ROUGH = 1000
 
         val ZERO = Num(Big.ZERO, Big.ONE)
         fun of(b: Big) = Num(b, Big.ONE)
+        /** What [n] and [d] of a value were, read back from a file; null when they cannot have been. */
+        internal fun again(n: Big, d: Big): Num? = if (d.sign == 1 && d.isWhole) (if (n.isZero) ZERO else Num(n, d)) else null
         fun of(x: Long) = Num(Big.of(x), Big.ONE)
         fun parse(s: String): Num { val i = s.indexOf('/'); return if (i < 0) of(Big.parse(s)) else make(Big.parse(s.substring(0, i)), Big.parse(s.substring(i + 1))) }
 

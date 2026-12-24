@@ -79,6 +79,17 @@ class BigTest {
         assertEquals("0.2", (n("1") / (n("1") / n("0.2"))).toString())
     }
 
+    /** The longest divisors that are kept exact, and nothing about them that cancels: the most work one press can be. */
+    @Test fun longFractionsStayExact() {
+        val a = Num.of(Big.parse(digits(3500))); val b = Num.of(Big.parse(digits(3400) + "7")); val c = Num.of(Big.parse(digits(40)))
+        repeat(20) { a / b }
+        val t0 = System.nanoTime(); val q = a / b; val t1 = System.nanoTime(); val r = q * c; val t2 = System.nanoTime()
+        assertTrue(q.endless); assertEquals(a, q * b); assertEquals(q, r / c); assertEquals(a * a, (q * b) * (b * q))
+        println("3,500 digits: divide %.1f ms, multiply %.1f ms".format((t1 - t0) / 1e6, (t2 - t1) / 1e6))
+        // A step repeated far longer than anybody holds a key, and all the way back.
+        val seven = Num.of(7); var x = Num.of(1); repeat(4000) { x /= seven }; repeat(4000) { x *= seven }; assertEquals(Num.of(1), x)
+    }
+
     @Test fun randomFractions() = repeat(800) {
         val a = decimal(1 + rnd.nextInt(25)); val b = decimal(1 + rnd.nextInt(12)); val c = decimal(1 + rnd.nextInt(12))
         if (BigDecimal(b).signum() == 0 || BigDecimal(c).signum() == 0) return@repeat

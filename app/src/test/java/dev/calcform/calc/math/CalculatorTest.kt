@@ -1,6 +1,11 @@
 package dev.calcform.calc.math
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -72,9 +77,20 @@ class CalculatorTest {
     }
 
     @Test fun comesBack() {
-        fresh("1/7=="); val s = c.save(); val d = Calculator(); d.restore(s)
-        assertEquals(c.sheet.shown.text(), d.sheet.shown.text()); d.press(Key.EQUALS); c.press(Key.EQUALS); assertEquals(c.sheet.shown.text(), d.sheet.shown.text())
-        d.restore("nonsense"); assertEquals("0", d.sheet.shown.text()); d.restore(null); d.restore("1;x;;0"); assertEquals("0", d.sheet.shown.text())
+        fun kept(): ByteArray = ByteArrayOutputStream().also { assertTrue(c.save(DataOutputStream(it))) }.toByteArray()
+        fun back(b: ByteArray?): Calculator = Calculator().also { it.press(Key.D7); it.restore(b?.let { x -> DataInputStream(ByteArrayInputStream(x)) }) }
+        for (s in listOf("1/7==", "5s", "2*3=", "12", "9.50", "3*4n=", "100/3=", "1000000*1000000=")) {
+            fresh(s); val d = back(kept())
+            // A number that was being typed comes back as a number: without the zeros that say nothing.
+            assertEquals(s, java.math.BigDecimal(c.sheet.shown.text()).stripTrailingZeros(), java.math.BigDecimal(d.sheet.shown.text()).stripTrailingZeros())
+            assertEquals(s, c.press(Key.EQUALS).shown.value, d.press(Key.EQUALS).shown.value); assertEquals(s, c.press(Key.EQUALS).shown.value, d.press(Key.EQUALS).shown.value)
+        }
+        // A long number is kept too, and nothing damaged gets in.
+        fresh("7s"); repeat(15) { c.press(Key.EQUALS) }; val long = kept(); assertEquals(c.sheet.shown.value, back(long).sheet.shown.value)
+        assertEquals("0", back(null).sheet.shown.text()); assertEquals("0", back("nonsense, but long enough".toByteArray()).sheet.shown.text())
+        for (cut in listOf(0, 3, 7, 20, long.size / 2, long.size - 1)) assertEquals("0", back(long.copyOf(cut)).sheet.shown.text())
+        assertEquals("0", back(long.copyOf().also { it.fill(-1, 60, 64) }).sheet.shown.text())
+        assertFalse(c.save(DataOutputStream(ByteArrayOutputStream())) { false })
     }
 
     @Test fun names() {
@@ -84,6 +100,14 @@ class CalculatorTest {
         assertEquals("quattuordecillion", Names.illion(14)); assertEquals("quindecillion", Names.illion(15)); assertEquals("septendecillion", Names.illion(17)); assertEquals("octodecillion", Names.illion(18)); assertEquals("vigintillion", Names.illion(20))
         assertEquals("tresvigintillion", Names.illion(23)); assertEquals("trestrigintillion", Names.illion(33)); assertEquals("duotrigintillion", Names.illion(32)); assertEquals("centillion", Names.illion(100)); assertEquals("uncentillion", Names.illion(101)); assertEquals("ducentillion", Names.illion(200)); assertEquals("novenonagintanongentillion", Names.illion(999))
         assertEquals("millinillion", Names.illion(1000)); assertEquals("millinillitrillion", Names.illion(1_000_003))
+    }
+
+    @Test fun milestones() {
+        fun size(digits: Long) = Names.size(Shown(Big.ONE.shift(digits - 1), false, 0, false))
+        assertEquals(0, size(6)); assertEquals(1, size(7)); assertEquals(1, size(9)); assertEquals(2, size(10)); assertEquals(20, size(64)); assertEquals(20, size(999)); assertEquals(21, size(1000)); assertEquals(24, size(5_000_000)); assertEquals(27, size(1_500_000_000))
+        assertEquals("", Names.banner(0)); assertEquals("million", Names.banner(1)); assertEquals("vigintillion", Names.banner(20)); assertEquals("1,000 digits", Names.banner(21)); assertEquals("1 million digits", Names.banner(24)); assertEquals("1 billion digits", Names.banner(27))
+        // Every size is reached from the one before it: the numbers in between do not count twice.
+        var last = 0; for (d in 1L..2000L) { val s = size(d); assertTrue("$d", s == last || s == last + 1); last = s }
     }
 
     @Test fun facts() {

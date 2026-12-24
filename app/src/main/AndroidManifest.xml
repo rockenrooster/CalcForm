@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="CalcForm" />
+    <!-- largeHeap: numbers may grow until the phone's memory ends them. -->
+    <application android:label="CalcForm" android:largeHeap="true" />
 </manifest>

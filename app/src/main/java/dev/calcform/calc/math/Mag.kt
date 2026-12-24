@@ -13,6 +13,20 @@ class Stopped : RuntimeException("stopped", null, false, false)
 object Work {
     @Volatile var stop = false
     fun check() { if (stop) throw Stopped() }
+
+    /** Bytes that stay free for the rest of the app (pictures, sound, interface). */
+    private const val SPARE = 48L shl 20
+
+    /**
+     * Before a large allocation of [ints] numbers: throws [TooBig] when it would not leave enough for everything else. A real
+     * lack of memory would be caught too, but it can hit any thread that asks for a little at the same moment.
+     */
+    fun room(ints: Long) {
+        if (ints < 1 shl 18) return
+        val r = Runtime.getRuntime()
+        fun short() = r.maxMemory() - r.totalMemory() + r.freeMemory() < ints * 4 + SPARE
+        if (short()) { r.gc(); if (short()) throw TooBig() }
+    }
 }
 
 /**
@@ -51,6 +65,7 @@ internal object Mag {
     /** a * B^sa + b * B^sb. */
     fun add(a: IntArray, sa: Int, b: IntArray, sb: Int): IntArray {
         val n = max(a.size + sa, b.size + sb) + 1
+        Work.room(n.toLong())
         val r = IntArray(n)
         System.arraycopy(a, 0, r, sa, a.size)
         var c = 0
@@ -62,6 +77,7 @@ internal object Mag {
 
     /** a * B^sa - b * B^sb, which must not be negative. */
     fun sub(a: IntArray, sa: Int, b: IntArray, sb: Int): IntArray {
+        Work.room(max(a.size + sa, b.size + sb).toLong())
         val r = IntArray(max(a.size + sa, b.size + sb))
         System.arraycopy(a, 0, r, sa, a.size)
         var c = 0
@@ -93,6 +109,7 @@ internal object Mag {
             val transform = (if (a === b) 6.0 else 9.0) * size / 2 * log * 1.5 + 14.0 * len
             if (transform < schools) return Ntt.mul(a, b)
         }
+        Work.room(len)
         val r = IntArray(n + m)
         for (i in 0 until n) {
             val x = a[i].toLong()

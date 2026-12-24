@@ -69,13 +69,13 @@ internal object Ntt {
             roots = table(false)
         }
 
-        private fun forward(a: IntArray, at: Int, log: Int) {
-            if (log > SPLIT) { down(a, at, log); Work.check(); forward(a, at, log - 1); forward(a, at + (1 shl (log - 1)), log - 1); return }
+        private fun forward(a: IntArray, at: Int, log: Int, quit: End) {
+            if (log > SPLIT) { down(a, at, log); quit.check(); forward(a, at, log - 1, quit); forward(a, at + (1 shl (log - 1)), log - 1, quit); return }
             for (l in log downTo 1) { val n = 1 shl l; var o = at; val end = at + (1 shl log); while (o < end) { down(a, o, l); o += n } }
         }
 
-        private fun backward(a: IntArray, at: Int, log: Int) {
-            if (log > SPLIT) { backward(a, at, log - 1); backward(a, at + (1 shl (log - 1)), log - 1); Work.check(); up(a, at, log); return }
+        private fun backward(a: IntArray, at: Int, log: Int, quit: End) {
+            if (log > SPLIT) { backward(a, at, log - 1, quit); backward(a, at + (1 shl (log - 1)), log - 1, quit); quit.check(); up(a, at, log); return }
             for (l in 1..log) { val n = 1 shl l; var o = at; val end = at + (1 shl log); while (o < end) { up(a, o, l); o += n } }
         }
 
@@ -121,22 +121,22 @@ internal object Ntt {
             }
         }
 
-        fun convolve(a: IntArray, b: IntArray, log: Int): IntArray {
+        fun convolve(a: IntArray, b: IntArray, log: Int, quit: End): IntArray {
             prepare()
             val n = 1 shl log
             val x = IntArray(n)
             for (i in a.indices) x[i] = a[i] % p
-            forward(x, 0, log)
+            forward(x, 0, log, quit)
             // Pointwise, with the 1/n of the way back and Montgomery's factors made good at once.
             val c = mul(inv(into(n % p)), r2)
             if (a === b) for (i in 0 until n) x[i] = mul(mul(x[i], x[i]), c)
             else {
                 val y = IntArray(n)
                 for (i in b.indices) y[i] = b[i] % p
-                forward(y, 0, log)
+                forward(y, 0, log, quit)
                 for (i in 0 until n) x[i] = mul(mul(x[i], y[i]), c)
             }
-            backward(x, 0, log)
+            backward(x, 0, log, quit)
             return x
         }
 
@@ -146,17 +146,28 @@ internal object Ntt {
         }
     }
 
+    /** One product: whether the threads working on it should stop, because of AC or because one of them has failed. */
+    class End { @Volatile var now = false; fun check() { Work.check(); if (now) throw Stopped() } }
+
     fun mul(a: IntArray, b: IntArray): IntArray {
         val len = a.size + b.size
         var log = 1; while ((1 shl log) < len) log++
         if (log > MAX_LOG) throw TooBig()
-        val r: Array<IntArray> = if (log in 12..21) {
-            val jobs = List(2) { k -> pool.submit(Callable { fields[k].convolve(a, b, log) }) }
+        val side = log in 12..21
+        Work.room((if (a === b) 3L else if (side) 6L else 4L) * (1L shl log) + len)
+        val end = End()
+        val r: Array<IntArray> = if (side) {
+            val jobs = List(2) { k -> pool.submit(Callable { fields[k].convolve(a, b, log, end) }) }
             try {
-                val last = fields[2].convolve(a, b, log)
+                val last = fields[2].convolve(a, b, log, end)
                 arrayOf(jobs[0].get(), jobs[1].get(), last)
-            } catch (e: ExecutionException) { throw e.cause ?: e } finally { jobs.forEach { it.cancel(false) } }
-        } else Array(3) { fields[it].convolve(a, b, log) }
+            } catch (e: Throwable) {
+                // Nobody goes on calculating (and holding memory) for a product that is not wanted any more.
+                end.now = true
+                for (j in jobs) try { j.get() } catch (_: ExecutionException) { }
+                throw (e as? ExecutionException)?.cause ?: e
+            }
+        } else Array(3) { fields[it].convolve(a, b, log, end) }
         return join(r[0], r[1], r[2], len)
     }
 

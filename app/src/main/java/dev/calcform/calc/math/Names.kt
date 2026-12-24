@@ -61,6 +61,24 @@ object Names {
         return "$minus$lead$more ${illion(g - 1)}"
     }
 
-    /** Which name of size a number has reached: 0 below a million, 1 million ... */
-    fun size(s: Shown): Long = ((s.whole - 1) / 3 - 1).coerceAtLeast(0)
+    /** Digits worth a celebration once the names have become too long for a banner. */
+    private val MANY = longArrayOf(1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000)
+    /** The last name that fits: 10^63. */
+    private const val LAST = 20L
+
+    /** How far a number has come: 0 below a million, 1 million, 2 billion ... 20 vigintillion, then by its count of digits. */
+    fun size(s: Shown): Int {
+        val n = (s.whole - 1) / 3 - 1
+        if (n < 1) return 0
+        val more = MANY.count { s.whole >= it }
+        return minOf(n, LAST).toInt() + more
+    }
+
+    /** What to shout when a number has reached [size]. */
+    fun banner(size: Int): String {
+        val more = size - LAST.toInt()
+        if (more <= 0) return if (size < 1) "" else illion(size.toLong())
+        val n = MANY[minOf(more, MANY.size) - 1]
+        return (if (n < 1_000_000) "%,d".format(java.util.Locale.US, n) else if (n < 1_000_000_000) "${n / 1_000_000} million" else "1 billion") + " digits"
+    }
 }
