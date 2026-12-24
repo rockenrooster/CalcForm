@@ -6,6 +6,16 @@ uniform float uRaw;       // 1 = into the small copy that glow (as it is) and th
 uniform sampler2D uLimit; // engine/limit: its last eight rows say what is left of the light in 4 x 8 fields
 /** What the limit leaves at a place on the screen. */
 mediump float limitAt(vec2 P) { vec2 uv = P / uOut.xy; return textureLod(uLimit, vec2(clamp(uv.x * 4.0, 0.5, 3.5) / 8.0, (9.0 + clamp(uv.y * 8.0, 0.5, 7.5)) / 17.0), 0.0).a; }
+/** The light of the shock rings at a place (light: colour, width). HUE: in colours that change on the way. */
+vec3 ringColour(vec2 P, vec4 light) {
+#ifdef HUE
+    vec3 s = vec3(0.0); float U = unitPx(); if (uBoom.x > 1.0) return s;
+    for (int i = 0; i < 4; i++) { vec4 r = uWave[i]; if (r.z > 0.9) break; float l = length(P - r.xy) / U, x = (l - r.z * 3.4) / light.w; s += (0.5 + 0.5 * cos(TAU * (l * 0.55 - r.z * 0.9 + uBoomB.z * 0.37 + vec3(0.0, 0.67, 0.33)))) * exp(-x * x) * exp(-r.z * 2.2) * (0.4 + 0.8 * r.w); }
+    return light.rgb * s;
+#else
+    return light.rgb * ringLight(P, light.w);
+#endif
+}
 /** How bright a field is when g of the light is left, [f] as engine/meter has it: for all of it, a half, a quarter, an eighth. */
 float lightAt(vec4 f, float g) { return g > 0.5 ? mix(f.y, f.x, g * 2.0 - 1.0) : g > 0.25 ? mix(f.z, f.y, g * 4.0 - 1.0) : g > 0.125 ? mix(f.w, f.z, g * 8.0 - 1.0) : f.w * g * 8.0; }
 #ifdef FRAGMENT

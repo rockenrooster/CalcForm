@@ -12,7 +12,7 @@ shows it without a build. `candy.glsl` is the model.
 //@type set=geo|block|didone|pen|segment|pixel pen= thin= nib= condense= taper= ends=round|flat|square stroke=0|1 track= gap= lead= slant=
         change=roll|melt|pop|flip|drop|write|cut seconds=0.28 slam=1 tiny=#… rim=#… small=<set> leave=<way>|own leaving=<s> pieces=4x5 jag=1
 //@pad shape=round|pill|cut|hex|pixel|blob|super|own radius= gap= margin= sink= wide= flat= spring= damping= label=0.40 hop=1 lit=0.5 shadow= blur= drop= [set pen ends …]
-//@post exposure bloom threshold knee radius vignette grain saturation contrast flat=1 (printed colours, no tone curve) shake bend wave=#… light width
+//@post exposure bloom threshold knee radius vignette grain saturation contrast flat=1 (printed colours, no tone curve) shake bend wave=#… light width hue=1 (the light of the rings changes colour on the way)
 //@sound … //@touch …        (docs/SOUND.md)
 ```
 

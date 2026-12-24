@@ -34,7 +34,7 @@ void main() {
     keyMove(i, at, grow);
     vec2 cell = uKeyCell[i].xy + (c * 0.5 + 0.5) * 2.0 * m; vUv = cell * uKeyCell[i].zw;
     if (uWhich > -0.5) { vGain = 1.0; vWave = vec3(0.0); gl_Position = vec4(vUv * 2.0 - 1.0, 0.0, 1.0); return; }
-    vec2 P = at + vP * grow; vGain = limitAt(P); vWave = uCells.x > 0.5 ? uWaveLight.rgb * ringLight(P, uWaveLight.w) : vec3(0.0); gl_Position = b.x < 1.0 ? GONE : place(P);
+    vec2 P = at + vP * grow; vGain = limitAt(P); vWave = uCells.x > 0.5 ? ringColour(P, uWaveLight) : vec3(0.0); gl_Position = b.x < 1.0 ? GONE : place(P);
 #ifdef CACHED
     if (live) gl_Position = GONE;
 #else

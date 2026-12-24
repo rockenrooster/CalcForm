@@ -39,7 +39,7 @@ DEV = '#define DEV 1\n'
 def defines(post):
     """PostSpec.defines in engine/Look.kt."""
     f = lambda k, d: float(post.get(k, d))
-    return ('#define FLAT 1\n' if f('flat', 0) > 0.5 else '') + ('#define SATURATION 1\n' if f('saturation', 1) != 1 else '') + ('#define CONTRAST 1\n' if f('contrast', 0) != 0 else '')
+    return ('#define FLAT 1\n' if f('flat', 0) > 0.5 else '') + ('#define SATURATION 1\n' if f('saturation', 1) != 1 else '') + ('#define CONTRAST 1\n' if f('contrast', 0) != 0 else '') + ('#define HUE 1\n' if f('hue', 0) > 0.5 else '')
 def head(kind, q): return '#version 300 es\n#define %s 1\n' % kind + ('#define ENCODE 1\n' if kind == 'FRAGMENT' and q == 1 else '') + '#define QUALITY %d\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n%s%s' % (q, FRAME, CORE)
 def cap(s): return s[:1].upper() + s[1:]
 def fullscreen(top='#version 300 es\n', first=''): return top + 'void main() { ' + first + ' vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }\n'
@@ -116,7 +116,7 @@ def engine_jobs():
         if name in ('keys', 'digits', 'shadow', 'plain', 'party'): continue       # parts of every style
         parts = sections(read('engine/' + os.path.basename(p)))
         get = lambda k: next((s['raw'] for s in parts if s['kind'] == k), None); top = get('') or ''
-        for more in ('', '#define FLAT 1\n#define SATURATION 1\n#define CONTRAST 1\n', '#define SATURATION 1\n') if name == 'ground' else ('',):
+        for more in ('', '#define FLAT 1\n#define SATURATION 1\n#define CONTRAST 1\n', '#define SATURATION 1\n#define HUE 1\n') if name == 'ground' else ('',):
             fin = more + LIB_FINAL if name in toned else ''
             yield 'engine', name, 3, (head('VERTEX', 3) + fin + top + get('vert')) if get('vert') else fullscreen(), head('FRAGMENT', 3) + fin + top + get('frag')
 

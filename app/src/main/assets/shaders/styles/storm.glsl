@@ -81,13 +81,14 @@ VARY vec2 vP; flat VARY vec3 vC;
 vec2 along(int i, vec2 A, vec2 B, float n) { float v = float(i) / 27.0; vec2 d = B - A, q = vec2(-d.y, d.x) / length(d); return A + d * v + q * ((hash1(float(i) + n * 31.7) - 0.5) * 0.10 + (vnoise(vec2(v * 5.0, n * 3.1)) - 0.5) * 0.42) * min(6.0 * v, min(6.0 - 6.0 * v, 1.0)) * unitPx(); }
 void main() {
     int slot = gl_InstanceID & 7, k = gl_InstanceID >> 3; vec4 r = uRing[slot]; float n = boomOf(slot), t = r.z, U = unitPx(), next = n < uBoomB.z - 0.5 ? uRing[(slot + 1) & 7].z : 0.0; if (t > 0.55 || next > 0.10) { gl_Position = GONE; return; }
-    vec2 A = cloudAt(n), B = r.xy + vec2((hash1(n * 5.1) - 0.5) * uKeyBox[18].z, 0.6 * uKeyBox[18].w), p, q; float w = 1.0;
-    if (k < 27) { p = along(k, A, B, n); q = along(k + 1, A, B, n); }
+    vec2 A = cloudAt(n), B = r.xy + vec2((hash1(n * 5.1) - 0.5) * uKeyBox[18].z, 0.6 * uKeyBox[18].w), p, q, s0 = vec2(0.0), s1 = vec2(0.0); float w = 1.0;
+    // Neighbours share their corners: no gaps where it bends.
+    if (k < 27) { p = along(k, A, B, n); q = along(k + 1, A, B, n); s0 = q - along(max(k - 1, 0), A, B, n); s1 = along(min(k + 2, 27), A, B, n) - p; }
     else {
         int j = (k - 27) / 7, m = (k - 27) % 7; vec4 h = hash4(n * 7.3 + float(j) * 3.7); int from = 2 + int(h.x * 17.0); vec2 d = normalize(B - A), s = vec2(-d.y, d.x) * (h.y < 0.5 ? -1.0 : 1.0); q = along(from, A, B, n);
         for (int i = 0; i <= m; i++) { vec2 e = hash2(n * 11.0 + float(j * 7 + i) * 2.3) - 0.5; p = q; q += (d * (0.55 + e.x) + s * (0.45 + 0.4 * h.z + e.y)) * (0.045 + 0.035 * h.w) * U; } w = 0.62 * (1.0 - float(m) / 7.5); if (h.x > 0.45 + 0.55 * r.w) w = 0.0;
     }
-    float e = (exp(-t * 11.0) + 0.75 * exp(-sq((t - 0.17) / 0.035)) + 0.10 * exp(-t * 4.0)) * (0.65 + 0.6 * r.w); vec2 d = q - p, c = corner(); float l = length(d); d /= max(l, 1e-3); vP = vec2(c.x * 26.0, c.y); vC = vec3(e * w, w, 0.0);
+    float e = (exp(-t * 11.0) + 0.75 * exp(-sq((t - 0.17) / 0.035)) + 0.10 * exp(-t * 4.0)) * (0.65 + 0.6 * r.w); vec2 c = corner(), d = k < 27 ? (c.y < 0.0 ? s0 : s1) : q - p; d /= max(length(d), 1e-3); vP = vec2(c.x * 26.0, c.y); vC = vec3(e * w, w, 0.0);
     gl_Position = w < 0.02 ? GONE : place(mix(p, q, c.y * 0.5 + 0.5) + vec2(-d.y, d.x) * vP.x * uOut.z);
 }
 //@frag

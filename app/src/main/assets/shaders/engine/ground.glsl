@@ -17,7 +17,7 @@ void main() {
             Q -= d / l * x * exp(-x * x) * exp(-r.z * 4.5) * r.w * uPostB.z * U;
         }
     }
-    vUv = (Q - uShake) / uOut.xy; vWave = uWaveLight.rgb * ringLight(P, uWaveLight.w);
+    vUv = (Q - uShake) / uOut.xy; vWave = ringColour(P, uWaveLight);
     vec2 q = uv - 0.5; q.x *= mix(1.0, uOut.x / uOut.y, 0.6);
     vLight = vec2((1.0 - uPostB.x * smoothstep(0.03, 0.66, dot(q, q) * 1.25)) * uPostA.x * (1.0 - 0.45 * uVeil.x), limitAt(P));
     gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);

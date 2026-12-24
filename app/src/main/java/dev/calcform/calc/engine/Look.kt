@@ -86,7 +86,8 @@ internal class PostSpec(s: Section?) : Spec(s) {
     /** Printed colours: what is 1.0 is white, bright things are not rolled off. */
     private val flat = f("flat", 0f)
     /** What lib/final.glsl is told of all this before it is compiled. */
-    val defines = (if (flat > 0.5f) "#define FLAT 1\n" else "") + (if (saturation != 1f) "#define SATURATION 1\n" else "") + (if (contrast != 0f) "#define CONTRAST 1\n" else "")
+    val defines = (if (flat > 0.5f) "#define FLAT 1\n" else "") + (if (saturation != 1f) "#define SATURATION 1\n" else "") + (if (contrast != 0f) "#define CONTRAST 1\n" else "") +
+        /* The light of the shock rings changes its colour on the way. */ (if (f("hue", 0f) > 0.5f) "#define HUE 1\n" else "")
     /** How much a strong = shakes the picture (dp) and its shock rings bend it. */
     val shake = f("shake", 5f)
     val bend = f("bend", 0.02f)
