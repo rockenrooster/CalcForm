@@ -3,7 +3,7 @@
 A calculator for a kid who loves numbers, and the sister app of ClockForm (`..\ClockForm`): over-the-top styles (OpenGL ES 3, one
 GLSL file each), exact arithmetic with no limit on digits, `=` that repeats for ever, sound synthesised at runtime, haptics timed
 to it. Compose (foundation only, no Material) for the gallery and settings; the calculator itself is drawn by the engine.
-The build plan is `PLAN.md` (until the first release); how things work: `docs/ARCHITECTURE.md`.
+How things work, and every style in numbers: `docs/ARCHITECTURE.md`.
 
 ## Commands
 - Build: `scripts\build.ps1 [-Config debug|staging|release] [-Task testDebugUnitTest]` (4 workers; output in

@@ -161,6 +161,16 @@ Measured on the Moto (staging, Candy, scale 0.75): 59.4 to 59.9 fps typing eight
 and 1,000,000 digits; about 10 ms of GPU a frame at full speed; a key is drawn pressed 13 to 30 ms after the finger lands and seen after
 41 to 48 ms (median); an `x²` that gives a million digits takes 0.09 s.
 
+## Updates on a phone
+
+Tried on the Moto on 2026-12-24: build 16 found build 17, downloaded and checked it and installed it itself.
+
+- Android 11 ends the app at the moment "Install unknown apps" is granted. The install cannot carry on by itself there: *Update* has to be
+  touched once more. That happens once.
+- Google Play Protect may put a dialog of its own in front, because it does not know the developer. If the app is opened over it, the
+  install ends with `INSTALL_FAILED_VERIFICATION_FAILURE`, and *Try again* does it.
+- The new build starts when the app is opened the next time: Android closes the old one and shows the home screen.
+
 ## Test devices
 
 | | Moto (the test phone) | `CalcForm_API35` | `CalcForm_API30` |
