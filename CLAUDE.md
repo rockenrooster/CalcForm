@@ -13,7 +13,8 @@ The build plan is `PLAN.md` (until the first release); how things work: `docs/AR
 - Emulator: `scripts\emulator.ps1` (headless AVD `CalcForm_API35`, 1440 x 3120, port 5592, silent), `-Stop` when done.
   `-Avd CalcForm_API30` is Android 11, the minimum (minSdk 30: guard every API 31+ call).
 - Phone: `scripts\device.ps1 -Do lock|install|start|home|unlock` (the Moto, shared with other sessions: its header has the
-  rules). Leave every other phone alone.
+  rules). Whenever you are done with it, even for a while, leave it at its home screen: `-Do home`, then `-Do unlock` (the
+  owner's rule). Leave every other phone alone.
 - Remote control (debug, staging): `scripts\shot.ps1 -Name x -Do 'style CANDY; keys 12*3=='`; commands in `dev/DevReceiver.kt`
   (`mute on` first on a phone; `fx equals 0.3` freezes an effect; `stats on` logs fps, scale, GPU time and flashes;
   `room 1.23 1.3` lays out as on a small phone with large type; `reload` after pushing shaders to `files/dev`).

@@ -1,6 +1,74 @@
 # CalcForm — architecture
 
-(Grows with each step of `PLAN.md`.)
+One activity, one calculator. The engine (OpenGL ES 3.0) draws all of it, number, keys, world and effects; Compose *foundation* lies
+over it for the bar, the gallery, the settings and TalkBack. Kotlin, no Material, minSdk 30. How to write a style: `docs/STYLES.md`.
+
+```
+math/      exact numbers (Big, Mag, Ntt, Num), the calculator, its thread (Worker), names and facts
+core/      Layout (where everything is), SceneState (what the engine shows), Desk (the one calculator of the process), SettingsStore, Words
+engine/    the renderer; one SceneThread per surface
+styles/    reads the top of each style file
+audio/     synthesis and mixing          haptics/  vibration
+ui/        Fingers (touch, keyboard, TalkBack to keys), Stage and its sheets, Plain (the calculator without OpenGL ES 3)
+update/    the in-app updater            dev/      remote control for debug and staging builds
+```
+
+## From finger to pixel
+
+`MainActivity.dispatchTouchEvent` hands every touch to `Fingers` before anything else in the window sees it. A key acts when the
+finger lands: `SceneEvent.Down` to the render thread, the key to `Desk.worker`. The worker calculates on its own thread (three
+presses may wait, AC ends a running sum), and its `Answer` goes straight back to the render thread. Nothing waits for anything else.
+
+`Worker` keeps the number in `files/number` (binary, `Calculator.save`) when nobody has pressed a key for 0.6 s and when the app
+goes to the background; any key interrupts the writing. `Work.room` refuses a sum before it takes the memory other threads need.
+
+## Numbers
+
+- `Big`: sign × limbs in base 10⁹ × 10^(9 exp). `Num`: a fraction whose divisor has no factor 2 or 5; exact up to 3,600 digits of
+  divisor. Products above about 40 limbs go through a number-theoretic transform modulo three primes (`Ntt`), two of them on helpers.
+- A number on the screen is a `Shown`, read digit by digit. `Fit` works out how it stands in its box (one line, rows of groups of
+  three, or scrolled), `Board` turns the visible digits into instanced quads and matches each with the one that stood for it
+  before. Places are kept relative to the first visible row: a hundred million digits are more pixels than a float can count.
+
+## A frame
+
+1. **back** (optional): the style's soft pass, a quarter of the size.
+2. **world**: `//@main` and sprites behind the keys, key shadows. HDR, at a scale that adapts to the phone (`SceneScale`: down when
+   frames are late, up only when frames were in time *while keys were pressed*; remembered per style).
+3. **frost** (only if a style reads `uFrost`): the world blurred, an eighth of the size.
+4. **glow**: everything once more, a quarter of the size and still HDR (`uRaw`); from it the bloom chain and the flash limit. Every
+   other frame while nothing can flash.
+5. **cache**: keys at rest are painted once into a texture (`KeyCache`) and taken from there; painted anew when the tilt changes.
+6. **screen**: world + glow, keys, particles, figures, words, straight into the window's buffer. `lib/final.glsl` finishes every
+   pixel on the way (exposure, tone, dither); the buffer itself encodes sRGB.
+
+The plan had a full-size HDR stage between 5 and 6 and a final pass over it. On the Moto those two alone cost 7 of 17.6 ms.
+
+**Flash limit** (`engine/limit.glsl`): the picture is measured in 4 × 8 fields. A rise by a tenth costs a field one of two tokens, and a
+new one takes a second; without one the light there is held back. The whole picture may only rise so far above its slow average, and
+saturated red counts as bright. So: at most three flashes in any second anywhere, never a white or red screen, whatever a style does.
+`stats on flashes` counts them independently on the finished picture.
+
+**Loader**: its own thread and context. First the *plain* look (the style's colours, sizes and figures, simple paint; 0.3 s on a
+first start), then the style. Program binaries are cached in `cacheDir/gl2`. **A lost GPU**: `Pulse` paints a texel now and then and
+reads it back; when it does not arrive, `SceneThread` starts again with a new context (from ClockForm; never make the dead one current).
+
+## What measuring on the Moto taught
+
+- GPU milliseconds mean nothing below full load: the phone lowers its clocks until a frame just fits. `bench 6` draws every frame six
+  times and waits; that is comparable, until the phone gets warm (then everything is a fifth slower).
+- A timer query around each pass cuts tiled passes in two and doubles their cost. Leave parts out instead (`skip <letters>`).
+- Reading anything back from the GPU stalls this driver for 12 ms, even through a pixel buffer that has long been filled.
+- 60 % of the render thread is the driver. Each render target costs 0.1 ms before it has painted anything; uniforms and bindings that
+  have not changed are not sent (`Uniform`, `Gl.bind`).
+- Every operation on every pixel counts: a full-screen pass with three texture reads and a proper sRGB curve took 4.2 ms. What
+  changes slowly over the screen belongs on the knots of a net (`engine/ground.glsl`), what never changes into a bake.
+- Text takes 6 to 9 ms a line: `Labels` draws it on a thread of its own.
+- A driver compiles for real when a program is first *used*: `Renderer` draws everything once in a style's first frames.
+
+Measured on the Moto (staging, Candy, scale 0.75): 59.4 to 59.9 fps typing eight keys a second, repeating and scrolling 200, 10,000
+and 1,000,000 digits; about 10 ms of GPU a frame at full speed; a key is drawn pressed 13 to 30 ms after the finger lands and seen after
+41 to 48 ms (median); an `x²` that gives a million digits takes 0.09 s.
 
 ## Test devices
 
@@ -9,7 +77,7 @@
 | Model | motorola one 5G ace | Pixel 7 Pro profile | Pixel 5 profile |
 | Android | 11 (API 30, the minimum) | 15 (API 35) | 11 (API 30), plain image |
 | Screen | 1080 x 2400, 400 dpi (432 x 960 dp), 60 Hz only | 1440 x 3120, 560 dpi | 1080 x 2340, 440 dpi |
-| GPU | Adreno 619, OpenGL ES 3.2 | the PC's, OpenGL ES 3.x | the PC's, OpenGL ES 3.1 with `-feature GLESDynamicVersion` |
+| GPU | Adreno 619, OpenGL ES 3.2 | the PC's, OpenGL ES 3.x | the PC's, OpenGL ES 3.1 with `-feature GLESDynamicVersion`, 2.0 without (`-Es2`: the plain calculator) |
 | Memory per app | 192 MB, 384 MB with `largeHeap` | 512 MB | 384 MB |
 
 The Moto has 5.6 GB of RAM. Its serial number stays in the untracked `scripts\devices.local.ps1`; over Wi-Fi the adb name contains

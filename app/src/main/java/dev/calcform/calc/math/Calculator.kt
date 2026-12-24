@@ -233,6 +233,9 @@ class Calculator(private val digits: () -> Int = { 16 }) {
         return refresh()
     }
 
+    /** Starts afresh with [x] (development: numbers nobody wants to type). */
+    fun put(x: Num): Sheet { reset(); value = x; return refresh() }
+
     /** The same state once more, when it should be shown differently (more digits of an endless decimal). */
     fun refresh(): Sheet {
         val done = phase == Phase.DONE

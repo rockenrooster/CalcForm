@@ -1,7 +1,8 @@
 # CalcForm's own test emulator, headless and silent, on its own port (other sessions run emulators too: never touch
-# those).   scripts\emulator.ps1 [-Stop] [-Window] [-Avd CalcForm_API30] [-Gpu host|swiftshader_indirect]
+# those).   scripts\emulator.ps1 [-Stop] [-Window] [-Avd CalcForm_API30 [-Es2]] [-Gpu host|swiftshader_indirect]
 # CalcForm_API30 = Android 11, the oldest supported: its image only offers OpenGL ES 3 with the GLESDynamicVersion feature.
-param([switch]$Stop, [switch]$Window, [string]$Avd, [string]$Gpu)
+# -Es2 leaves that out, to see the plain calculator (ui/Plain.kt).
+param([switch]$Stop, [switch]$Window, [string]$Avd, [string]$Gpu, [switch]$Es2)
 . "$PSScriptRoot\env.ps1"
 $s = $CF_EMU_SERIAL
 function Test-Up { [bool](@(& $CF_ADB devices) -match "^$s\s+(device|offline)") }
@@ -10,7 +11,7 @@ if (-not (Test-Up)) {
     $name = if ($Avd) { $Avd } else { $CF_AVD }
     if (-not $Gpu) { $Gpu = 'host' }
     $emuArgs = @('-avd', $name, '-port', ($s -replace '\D', ''), '-no-audio', '-no-boot-anim', '-no-snapshot', '-gpu', $Gpu)
-    if ($name -match 'API30') { $emuArgs += @('-feature', 'GLESDynamicVersion') }
+    if ($name -match 'API30' -and -not $Es2) { $emuArgs += @('-feature', 'GLESDynamicVersion') }
     if (-not $Window) { $emuArgs += '-no-window' }
     Start-Process -FilePath $CF_EMU -ArgumentList $emuArgs -WindowStyle Hidden | Out-Null
     # A shell of a background session is idle priority, and so would be its emulator (CPU and disk): it would take

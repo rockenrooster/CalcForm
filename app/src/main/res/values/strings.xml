@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CalcForm</string>
+    <!-- Friendly messages under the number. -->
+    <string name="no_zero_divide">Nobody can share by zero!</string>
+    <string name="no_zero_divide_why">Try any other number</string>
+    <string name="too_big">Wow! This phone is full of digits</string>
+    <string name="too_big_why">Your last number is still here</string>
+    <string name="digits">%1$s digits</string>
+</resources>

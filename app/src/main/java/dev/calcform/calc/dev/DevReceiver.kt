@@ -1,0 +1,108 @@
+package dev.calcform.calc.dev
+
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import dev.calcform.calc.core.Desk
+import dev.calcform.calc.core.Quality
+import dev.calcform.calc.core.SettingsStore
+import dev.calcform.calc.core.StyleId
+import dev.calcform.calc.engine.Dev
+import dev.calcform.calc.math.Big
+import dev.calcform.calc.math.Key
+import dev.calcform.calc.math.Num
+import dev.calcform.calc.ui.Panel
+import dev.calcform.calc.ui.Stage
+import dev.calcform.calc.ui.StageView
+import java.lang.ref.WeakReference
+import java.util.Random
+
+/**
+ * Remote control for development (debug and staging builds; only the shell may send it):
+ *   adb shell am broadcast -n dev.calcform.calc.debug/dev.calcform.calc.dev.DevReceiver --es do "style CANDY; keys 12*3=="
+ * Commands, one after the other: style <name>, keys <0-9 . + - * / = C(lear) <(back) n(egative) % s(quare)>, speed <ms between keys>,
+ * number <how many digits>, fx equals|clear|party <s> (presses = or AC and stops the clock so long after), fx off, labels on|off (only
+ * figures and signs, white on black), stats on [flashes] [time|passes]|off (flashes: counts them; passes: GPU time of each, but that slows
+ * everything down), scale <0..1, 0 = adaptive>, quality <name>, calm on|off, reload, mute on|off (kept),
+ * open GALLERY|SETTINGS|NONE, room <zoom> [font] (as on a phone that much smaller, with that much larger type), turn land|port|free,
+ * bench <n> (draws every frame n times over and logs what one costs with the GPU at full speed), skip <letters> (leaves out: w world, s shadows,
+ * b ground, k keys, f figures, x particles, g glow, l flash limit, r the small copy, n the net that bends, p everything on the screen, t words), tilt <x> <y>|off, scroll <0..1>,
+ * where (logs the places of number and keys, for scripts/contrast.py), wait <ms> (before what follows).
+ */
+class DevReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (!Dev.on) return
+        for (c in (intent.getStringExtra("do") ?: "").split(';')) { val a = c.trim().split(' ').filter { it.isNotEmpty() }; if (a.isNotEmpty()) run(context.applicationContext, a) }
+    }
+
+    private fun run(context: Context, a: List<String>) {
+        fun f(i: Int) = a.getOrNull(i)?.toFloatOrNull() ?: 0f
+        val on = a.getOrNull(1) != "off"
+        when (a[0]) {
+            "speed" -> speed = f(1).toLong().coerceIn(1, 2000)
+            "keys" -> for (ch in a.drop(1).joinToString("")) { val k = key(ch); if (k == null) Log.w("CalcForm", "no key $ch") else later(speed) { stage?.get()?.fingers?.tap(k) } }
+            "wait" -> later(f(1).toLong()) { }
+            else -> later(0) { now(context, a, on) { i -> f(i) } }
+        }
+    }
+
+    private fun now(context: Context, a: List<String>, on: Boolean, f: (Int) -> Float) {
+        val s = stage?.get()
+        when (a[0]) {
+            "style" -> StyleId.of(a.getOrNull(1))?.let { id -> SettingsStore.update { it.copy(style = id) } }
+            "number" -> { val n = (a.getOrNull(1)?.toLongOrNull() ?: 1000L).coerceIn(1L, 200_000_000L); Desk.worker.put(Num.of(long(n))) }
+            "fx" -> {
+                Dev.frozen = false; Dev.stopAfter = Float.NaN
+                val what = when (a.getOrNull(1)) { "equals" -> Dev.STOP_EQUALS; "clear" -> Dev.STOP_CLEAR; "party" -> Dev.STOP_PARTY; else -> return }
+                Dev.stopOn = what; Dev.stopAfter = f(2)
+                s?.fingers?.tap(if (what == Dev.STOP_CLEAR) Key.CLEAR else Key.EQUALS)
+            }
+            "bench" -> Dev.bench = f(1).toInt()
+            "skip" -> Dev.skip = a.getOrNull(1) ?: ""
+            "labels" -> Dev.labels = on
+            "where" -> s?.layout?.let { l -> fun b(b: dev.calcform.calc.core.Box) = "%.0f,%.0f,%.0f,%.0f".format(java.util.Locale.US, b.left, b.top, b.right, b.bottom)
+                Log.i("CalcForm", "where number=${b(l.number)} " + Key.entries.joinToString(" ") { "$it=${b(l.cells[it.ordinal])}" }) }
+            "stats" -> { Dev.stats = on; Dev.passes = "passes" in a; Dev.time = "time" in a || Dev.passes; Dev.flashes = "flashes" in a }
+            "scale" -> Dev.scale = f(1)
+            "quality" -> Quality.entries.firstOrNull { it.name.equals(a.getOrNull(1), true) }?.let { q -> SettingsStore.update { it.copy(quality = q) } }
+            "calm" -> SettingsStore.update { it.copy(calm = on) }
+            "reload" -> Dev.reload++
+            "mute" -> Tools.mute(context, on)
+            "open" -> Panel.entries.firstOrNull { it.name.equals(a.getOrNull(1), true) }?.let { s?.open(it) }
+            "room" -> { Tools.zoom = f(1).coerceIn(0.5f, 2f); Tools.font = if (a.size > 2) f(2) else 1f; view?.get()?.place() }
+            "turn" -> activity?.get()?.requestedOrientation = when (a.getOrNull(1)) { "land" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE; "port" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+            "tilt" -> { Dev.tiltX = if (a.size > 2) f(1) else Float.NaN; Dev.tiltY = f(2) }
+            "scroll" -> s?.scene?.let { it.scroll = it.scrollMost * f(1) }
+            else -> Log.w("CalcForm", "no command ${a[0]}")
+        }
+    }
+
+    private fun key(c: Char): Key? = when (c) {
+        in '0'..'9' -> Key.entries[c - '0']; '.' -> Key.DOT; '+' -> Key.ADD; '-' -> Key.SUB; '*' -> Key.MUL; '/' -> Key.DIV; '=' -> Key.EQUALS
+        'C' -> Key.CLEAR; '<' -> Key.BACK; 'n' -> Key.SIGN; '%' -> Key.PERCENT; 's' -> Key.SQUARE; else -> null
+    }
+
+    /** A number of so many digits, the same every time. */
+    private fun long(n: Long): Big {
+        val r = Random(n); val limbs = IntArray(((n + 8) / 9).toInt()) { r.nextInt(999_999_999) + 1 }
+        val top = ((n - 1) % 9).toInt(); var p = 1; repeat(top) { p *= 10 }
+        limbs[limbs.size - 1] = p * (1 + r.nextInt(8)) + (if (p > 1) r.nextInt(p) else 0)
+        return Big.make(1, limbs, 0)
+    }
+
+    companion object {
+        var stage: WeakReference<Stage>? = null
+        var view: WeakReference<StageView>? = null
+        var activity: WeakReference<Activity>? = null
+        private val handler = Handler(Looper.getMainLooper())
+        /** Commands wait for each other, also from one broadcast to the next. */
+        private var due = 0L
+        private var speed = 90L
+        private fun later(gap: Long, what: () -> Unit) { val now = android.os.SystemClock.uptimeMillis(); due = maxOf(due, now) + gap; handler.postAtTime(what, due) }
+    }
+}

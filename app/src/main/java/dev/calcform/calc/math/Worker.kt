@@ -29,13 +29,14 @@ class Answer(
  * every answer in order, on that thread. The number is kept in [file] whenever nobody has pressed anything for a moment.
  */
 class Worker(private val file: File?, digits: () -> Int = { 16 }, private val hand: (Answer) -> Unit) {
-    private enum class Job { KEY, REFRESH, SAVE, QUIT }
+    private enum class Job { KEY, PUT, REFRESH, SAVE, QUIT }
 
     private val calculator = Calculator(digits)
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") private val lock = Object()
     // ---- all guarded by lock ----
     private val waiting = ArrayDeque<Key>()
     private var key = Key.CLEAR
+    private var given: Num? = null
     private var refresh = false
     private var unsaved = false
     private var hurry = false
@@ -43,6 +44,8 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
 
     /** When the sum that is running began (System.nanoTime), 0 = none is. */
     @Volatile var since = 0L; private set
+    /** How long the last key took to work out, ms. */
+    @Volatile var took = 0f; private set
 
     // ---- calculating thread only ----
     private var best = 0
@@ -68,6 +71,9 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
     /** The number should be shown afresh (another number of digits). */
     fun refresh() = synchronized(lock) { refresh = true; lock.notifyAll() }
 
+    /** Development: starts afresh with this number. */
+    fun put(x: Num) = synchronized(lock) { given = x; lock.notifyAll() }
+
     /** The app is leaving the screen: keep the number now. */
     fun flush() = synchronized(lock) { hurry = true; lock.notifyAll() }
 
@@ -79,6 +85,7 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
         while (true) {
             if (quit) return Job.QUIT
             if (waiting.isNotEmpty()) { key = waiting.removeFirst(); Work.stop = false; since = System.nanoTime(); return Job.KEY }
+            if (given != null) return Job.PUT
             if (refresh) { refresh = false; return Job.REFRESH }
             if (!unsaved) { hurry = false; lock.wait(); continue }
             val left = due - System.nanoTime()
@@ -93,7 +100,8 @@ class Worker(private val file: File?, digits: () -> Int = { 16 }, private val ha
         while (true) {
             when (next()) {
                 Job.QUIT -> return
-                Job.KEY -> { val s = try { calculator.press(key) } catch (_: Stopped) { continue }; synchronized(lock) { unsaved = true }; answer(s) }
+                Job.KEY -> { val t0 = System.nanoTime(); val s = try { calculator.press(key) } catch (_: Stopped) { continue }; took = (System.nanoTime() - t0) / 1e6f; synchronized(lock) { unsaved = true }; answer(s) }
+                Job.PUT -> answer(calculator.put(synchronized(lock) { given!!.also { given = null; unsaved = true } }))
                 Job.REFRESH -> answer(calculator.refresh())
                 Job.SAVE -> save()
             }
