@@ -17,3 +17,14 @@ keys/
 *.jks
 *.keystore
 keystore.properties
+
+# Private: the test phone's serial, tokens, captures, backups (the repository is public)
+/scripts/*.local.ps1
+*.local.*
+.env
+.env.*
+/captures/
+/_backups/
+*.p12
+*.pfx
+*.log
