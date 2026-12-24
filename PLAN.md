@@ -7,14 +7,13 @@ give it to Claude Code.
 ## Start
 
 1. Clone `rockenrooster/CalcForm` next to the ClockForm folder. This plan calls that folder `..\clockform`.
-2. Unzip `calcform-start.zip` into the clone. This file is in it too.
-3. Make sure the Moto shows up in `adb devices`.
-4. Open Claude Code in the CalcForm folder and say:
+2. Make sure the Moto shows up in `adb devices`.
+3. Open Claude Code in the CalcForm folder and say:
 
    > Carry out PLAN.md from step 1. Meet each step's check before you go on, and commit after each step. Stop and show
    > me after step 6 and before step 10.
 
-**What the zip holds.** The Gradle project and a first version of the calculator, in
+**What is here already.** The Gradle project and a first version of the calculator, in
 `app/src/main/java/dev/calcform/calc/math/`. It compiles. `BigTest` passes 6 of its 7 tests (step 2 has the fix).
 `CalculatorTest` is written but has never been run. There is no interface, graphics or sound yet, and the manifest is a
 placeholder.
